@@ -26,6 +26,8 @@ function Get-VmixEnv {
         SNAP_DELAY_MS  = '80'
         SNAP_UI_MS     = '120'
         POLL_MS        = '500'
+        SCRIPTS_DIR    = './scripts'
+        SCRIPT_API_PORT = '8089'
     }
     $envFile = Join-Path $repoDir '.env'
     $exampleFile = Join-Path $repoDir '.env.example'
@@ -90,7 +92,301 @@ function Resolve-NginxDir {
 
 function Get-VmixSnapProcesses {
     return @(Get-CimInstance Win32_Process -Filter "name='powershell.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match '(?i)powershell\.exe"?\s+-NoProfile\s+-ExecutionPolicy\s+Bypass\s+-WindowStyle\s+Hidden\s+-Command\s+.*VMIX_ARG=''-snaps''' })
+        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "(?i)(vmix-remote-snaps|VMIX_ARG='-snaps')" })
+}
+
+function Get-VmixScriptDaemonProcesses {
+    return @(Get-CimInstance Win32_Process -Filter "name='powershell.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "(?i)(vmix-remote-scripts-api|VMIX_ARG='-scripts')" })
+}
+
+function Get-VmixRunningScriptProcesses {
+    param([string]$ScriptName = '')
+    $pattern = if ($ScriptName) { '(?i)#\s*vmix-remote-script:' + [regex]::Escape($ScriptName) + '(\s|$)' } else { '(?i)#\s*vmix-remote-script:' }
+    return @(Get-CimInstance Win32_Process -Filter "name='powershell.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match $pattern })
+}
+
+function Convert-StringArrayToJson {
+    param([string[]]$Items)
+    if (-not $Items -or $Items.Count -eq 0) { return '[]' }
+    $encoded = foreach ($item in $Items) { ConvertTo-Json -InputObject ([string]$item) -Compress }
+    return '[' + ($encoded -join ',') + ']'
+}
+
+function Get-LocalScriptFiles {
+    param([string]$ScriptsDir)
+    if (-not (Test-Path -LiteralPath $ScriptsDir)) { return @() }
+    return @(Get-ChildItem -LiteralPath $ScriptsDir -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.BaseName -notlike '_*' -and $_.BaseName -match '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } |
+        Sort-Object BaseName)
+}
+
+function Get-ScriptDescription {
+    param([string]$FilePath)
+    try {
+        $lines = Get-Content -LiteralPath $FilePath -TotalCount 5 -Encoding UTF8 -ErrorAction SilentlyContinue
+        foreach ($line in $lines) {
+            if ($line -match '^\s*#\s*Description\s*:\s*(.+)$') {
+                return $Matches[1].Trim()
+            }
+        }
+    } catch { }
+    return ''
+}
+
+function Read-SharedTailLines {
+    param(
+        [string]$FilePath,
+        [int]$MaxLines = 80
+    )
+    if (-not (Test-Path -LiteralPath $FilePath -PathType Leaf)) { return @() }
+    $fs = $null
+    $sr = $null
+    try {
+        $fs = New-Object System.IO.FileStream($FilePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        if ($fs.Length -gt 65536) { [void]$fs.Seek(-65536, [System.IO.SeekOrigin]::End) }
+        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8, $true)
+        $text = $sr.ReadToEnd()
+        if ([string]::IsNullOrEmpty($text)) { return @() }
+        $all = @($text -split "`r?`n" | Where-Object { $_ -ne '' })
+        if ($all.Count -gt $MaxLines) {
+            return @($all[($all.Count - $MaxLines)..($all.Count - 1)])
+        }
+        return $all
+    } catch {
+        return @()
+    } finally {
+        if ($sr) { $sr.Dispose() }
+        if ($fs) { $fs.Dispose() }
+    }
+}
+
+# ================= MODE: -scripts (local script controller API) =================
+if ($mode -eq '-scripts') {
+    $ErrorActionPreference = 'SilentlyContinue'
+    $envCfg = Get-VmixEnv
+    $scriptsDir = Resolve-VmixPath $envCfg['SCRIPTS_DIR']
+    $logsDir = Join-Path $repoDir 'logs'
+    $scriptApiPort = [int]$envCfg['SCRIPT_API_PORT']
+    if ($scriptApiPort -lt 1024 -or $scriptApiPort -gt 65535) { $scriptApiPort = 8089 }
+    $apiBase = "http://$($envCfg['VMIX_HOST']):$($envCfg['VMIX_PORT'])/api/"
+
+    New-Item -ItemType Directory -Path $scriptsDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
+
+    $managed = @{}
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+    function Test-ScriptRunning([string]$Name) {
+        if ($managed.ContainsKey($Name)) {
+            $entry = $managed[$Name]
+            if ($entry.Process -and -not $entry.Process.HasExited) { return $true }
+            $entry.Running = $false
+        }
+        return $false
+    }
+
+    function Start-ManagedScript([string]$Name) {
+        if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$') { return $false }
+        $filePath = Join-Path $scriptsDir ($Name + '.ps1')
+        if (-not (Test-Path -LiteralPath $filePath -PathType Leaf)) { return $false }
+        if (Test-ScriptRunning $Name) { return $true }
+
+        $outLog = Join-Path $logsDir ("script-$Name.log")
+        $errLog = Join-Path $logsDir ("script-$Name.err.log")
+        [System.IO.File]::WriteAllText($outLog, '', $utf8NoBom)
+        [System.IO.File]::WriteAllText($errLog, '', $utf8NoBom)
+
+        $safeFile = $filePath.Replace("'", "''")
+        $safeApi = $apiBase.Replace("'", "''")
+        $cmd = "& '$safeFile' -VmixApi '$safeApi' 2>&1 | ForEach-Object { [Console]::Out.WriteLine(`$_); [Console]::Out.Flush() } # vmix-remote-script:$Name"
+        $proc = Start-Process -FilePath 'powershell.exe' `
+            -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', $cmd) `
+            -WorkingDirectory $scriptsDir `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $outLog `
+            -RedirectStandardError $errLog `
+            -PassThru
+
+        $managed[$Name] = @{
+            Process   = $proc
+            StartedAt = [DateTime]::UtcNow.ToString('o')
+            OutLog    = $outLog
+            ErrLog    = $errLog
+            Running   = $true
+        }
+        return $true
+    }
+
+    function Stop-ManagedScript([string]$Name) {
+        if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$') { return $false }
+        if ($managed.ContainsKey($Name)) {
+            $entry = $managed[$Name]
+            if ($entry.Process -and -not $entry.Process.HasExited) {
+                Stop-Process -Id $entry.Process.Id -Force -ErrorAction SilentlyContinue
+            }
+            $entry.Running = $false
+        }
+        Get-VmixRunningScriptProcesses -ScriptName $Name | ForEach-Object {
+            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+        return $true
+    }
+
+    function Get-ScriptLogs([string]$Name) {
+        $outLog = Join-Path $logsDir ("script-$Name.log")
+        $errLog = Join-Path $logsDir ("script-$Name.err.log")
+        $lines = New-Object System.Collections.Generic.List[string]
+        foreach ($l in (Read-SharedTailLines -FilePath $outLog -MaxLines 80)) { $lines.Add($l) }
+        foreach ($l in (Read-SharedTailLines -FilePath $errLog -MaxLines 20)) { $lines.Add("[ERR] $l") }
+        return ,([string[]]$lines.ToArray())
+    }
+
+    function Get-ScriptsListJson {
+        $files = Get-LocalScriptFiles -ScriptsDir $scriptsDir
+        $parts = New-Object System.Collections.Generic.List[string]
+        foreach ($f in $files) {
+            $name = $f.BaseName
+            $running = Test-ScriptRunning $name
+            $startedAt = if ($running -and $managed.ContainsKey($name)) { [string]$managed[$name].StartedAt } else { '' }
+            $desc = Get-ScriptDescription -FilePath $f.FullName
+            $tail = Get-ScriptLogs -Name $name
+            $lastLog = if ($tail.Count -gt 0) { $tail[$tail.Count - 1] } else { '' }
+            $obj = [ordered]@{
+                name        = $name
+                description = $desc
+                running     = $running
+                startedAt   = $startedAt
+                lastLog     = $lastLog
+            }
+            $parts.Add((ConvertTo-Json -InputObject $obj -Compress))
+        }
+        return '[' + ($parts -join ',') + ']'
+    }
+
+    function Send-HttpJson($stream, [int]$statusCode, [string]$statusText, [string]$jsonBody) {
+        $bodyBytes = $utf8NoBom.GetBytes($jsonBody)
+        $hdr = "HTTP/1.1 $statusCode $statusText`r`nContent-Type: application/json; charset=utf-8`r`nCache-Control: no-store`r`nContent-Length: $($bodyBytes.Length)`r`nConnection: close`r`n`r`n"
+        $hdrBytes = [System.Text.Encoding]::ASCII.GetBytes($hdr)
+        $stream.Write($hdrBytes, 0, $hdrBytes.Length)
+        $stream.Write($bodyBytes, 0, $bodyBytes.Length)
+        $stream.Flush()
+    }
+
+    function Parse-QueryString([string]$qs) {
+        $map = @{}
+        if (-not $qs) { return $map }
+        foreach ($pair in ($qs -split '&')) {
+            if (-not $pair) { continue }
+            $idx = $pair.IndexOf('=')
+            if ($idx -lt 0) {
+                $map[[uri]::UnescapeDataString($pair.Replace('+', ' '))] = ''
+            } else {
+                $k = [uri]::UnescapeDataString($pair.Substring(0, $idx).Replace('+', ' '))
+                $v = [uri]::UnescapeDataString($pair.Substring($idx + 1).Replace('+', ' '))
+                $map[$k] = $v
+            }
+        }
+        return $map
+    }
+
+    $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $scriptApiPort)
+    $listener.Start()
+
+    try {
+        while ($true) {
+            if (-not $listener.Pending()) {
+                Start-Sleep -Milliseconds 25
+                continue
+            }
+            $tcp = $null
+            try {
+                $tcp = $listener.AcceptTcpClient()
+                $tcp.ReceiveTimeout = 2000
+                $tcp.SendTimeout = 2000
+                $stream = $tcp.GetStream()
+                $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::ASCII, $false, 1024, $true)
+                $reqLine = $reader.ReadLine()
+                if (-not $reqLine) { continue }
+                while ($true) {
+                    $hLine = $reader.ReadLine()
+                    if ([string]::IsNullOrEmpty($hLine)) { break }
+                }
+                $parts = $reqLine.Split(' ')
+                $rawTarget = if ($parts.Length -ge 2) { $parts[1] } else { '/' }
+                $qIdx = $rawTarget.IndexOf('?')
+                $path = if ($qIdx -ge 0) { $rawTarget.Substring(0, $qIdx) } else { $rawTarget }
+                $qs = if ($qIdx -ge 0) { $rawTarget.Substring($qIdx + 1) } else { '' }
+                $query = Parse-QueryString $qs
+                $path = $path.TrimEnd('/').ToLowerInvariant()
+                if (-not $path) { $path = '/list' }
+
+                switch ($path) {
+                    '/list' {
+                        Send-HttpJson $stream 200 'OK' ('{"ok":true,"scripts":' + (Get-ScriptsListJson) + '}')
+                    }
+                    '/start' {
+                        $name = ($query['name'] | Out-String).Trim()
+                        if (Start-ManagedScript $name) {
+                            Start-Sleep -Milliseconds 80
+                            Send-HttpJson $stream 200 'OK' ('{"ok":true,"scripts":' + (Get-ScriptsListJson) + '}')
+                        } else {
+                            Send-HttpJson $stream 404 'Not Found' '{"ok":false,"error":"Script not found"}'
+                        }
+                    }
+                    '/stop' {
+                        $name = ($query['name'] | Out-String).Trim()
+                        if ($name -and (Stop-ManagedScript $name)) {
+                            Send-HttpJson $stream 200 'OK' ('{"ok":true,"scripts":' + (Get-ScriptsListJson) + '}')
+                        } else {
+                            Send-HttpJson $stream 400 'Bad Request' '{"ok":false,"error":"Invalid script name"}'
+                        }
+                    }
+                    '/start-all' {
+                        foreach ($f in (Get-LocalScriptFiles -ScriptsDir $scriptsDir)) {
+                            [void](Start-ManagedScript $f.BaseName)
+                        }
+                        Start-Sleep -Milliseconds 100
+                        Send-HttpJson $stream 200 'OK' ('{"ok":true,"scripts":' + (Get-ScriptsListJson) + '}')
+                    }
+                    '/stop-all' {
+                        foreach ($k in @($managed.Keys)) { [void](Stop-ManagedScript $k) }
+                        Get-VmixRunningScriptProcesses | ForEach-Object {
+                            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+                        }
+                        Send-HttpJson $stream 200 'OK' ('{"ok":true,"scripts":' + (Get-ScriptsListJson) + '}')
+                    }
+                    '/logs' {
+                        $name = ($query['name'] | Out-String).Trim()
+                        if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$') {
+                            Send-HttpJson $stream 400 'Bad Request' '{"ok":false,"error":"Invalid script name"}'
+                        } else {
+                            $lines = Get-ScriptLogs -Name $name
+                            $running = Test-ScriptRunning $name
+                            $json = '{"ok":true,"name":' + (ConvertTo-Json -InputObject $name -Compress) + ',"running":' + ($running.ToString().ToLowerInvariant()) + ',"lines":' + (Convert-StringArrayToJson -Items $lines) + '}'
+                            Send-HttpJson $stream 200 'OK' $json
+                        }
+                    }
+                    default {
+                        Send-HttpJson $stream 404 'Not Found' '{"ok":false,"error":"Not found"}'
+                    }
+                }
+            } catch {
+                try { if ($stream) { Send-HttpJson $stream 500 'Internal Server Error' '{"ok":false,"error":"Internal error"}' } } catch { }
+            } finally {
+                if ($tcp) { $tcp.Close() }
+            }
+        }
+    } finally {
+        try { $listener.Stop() } catch { }
+        foreach ($k in @($managed.Keys)) {
+            $p = $managed[$k].Process
+            if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+        }
+        Get-VmixRunningScriptProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
+    exit 0
 }
 
 # ================= MODE: -snaps (background snapshot daemon) =================
@@ -167,6 +463,8 @@ if ($mode -eq '-stop') {
     $snapsDir = Resolve-VmixPath $envCfg['SNAPS_DIR']
 
     Get-VmixSnapProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    Get-VmixScriptDaemonProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    Get-VmixRunningScriptProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 
     if ($nginxDir -and (Get-Process -Name 'nginx')) {
         $nginxExe = Join-Path $nginxDir 'nginx.exe'
@@ -177,7 +475,7 @@ if ($mode -eq '-stop') {
     Get-Process -Name 'nginx' | Stop-Process -Force
 
     if (Test-Path $snapsDir) { Remove-Item -Path $snapsDir -Recurse -Force }
-    Write-Host 'Stopped Nginx and vMix snapshot watcher.'
+    Write-Host 'Stopped Nginx, snapshot watcher, and local scripts.'
     exit 0
 }
 
@@ -192,6 +490,8 @@ if (-not $nginxDir) {
 $nginxExe = Join-Path $nginxDir 'nginx.exe'
 $webRoot = Resolve-VmixPath $envCfg['WEB_ROOT']
 $snapsDir = Resolve-VmixPath $envCfg['SNAPS_DIR']
+$scriptsDir = Resolve-VmixPath $envCfg['SCRIPTS_DIR']
+New-Item -ItemType Directory -Path $scriptsDir -Force | Out-Null
 
 if (-not (Test-Path (Join-Path $webRoot 'index.html'))) {
     Write-Error "index.html not found in WEB_ROOT ($webRoot). Check WEB_ROOT in .env."
@@ -216,6 +516,7 @@ $confText = $confText.Replace('{{ALLOW_RULES}}', ($allowLines -join "`r`n"))
 $confText = $confText.Replace('{{WEB_ROOT}}', ($webRoot -replace '\\', '/'))
 $confText = $confText.Replace('{{VMIX_HOST}}', $envCfg['VMIX_HOST'])
 $confText = $confText.Replace('{{VMIX_PORT}}', $envCfg['VMIX_PORT'])
+$confText = $confText.Replace('{{SCRIPT_API_PORT}}', $envCfg['SCRIPT_API_PORT'])
 $confText = $confText.Replace('{{SNAPS_DIR}}', ($snapsDir -replace '\\', '/'))
 [System.IO.File]::WriteAllText($repoConfOut, $confText, (New-Object System.Text.UTF8Encoding($false)))
 
@@ -244,13 +545,23 @@ if (-not $nginxProcs) {
 }
 
 Get-VmixSnapProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-VmixScriptDaemonProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-VmixRunningScriptProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 150
 
 $safeRepo = $repoDir.Replace("'", "''")
 $safeSelf = $selfBat.Replace("'", "''")
 $snapCmd = "`$env:VMIX_REPO='$safeRepo'; `$env:VMIX_SELF='$safeSelf'; `$env:VMIX_ARG='-snaps'; Invoke-Expression (Get-Content -LiteralPath `$env:VMIX_SELF -Raw) # vmix-remote-snaps"
 Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', $snapCmd -WorkingDirectory $repoDir -WindowStyle Hidden
+
+$scriptsCmd = "`$env:VMIX_REPO='$safeRepo'; `$env:VMIX_SELF='$safeSelf'; `$env:VMIX_ARG='-scripts'; Invoke-Expression (Get-Content -LiteralPath `$env:VMIX_SELF -Raw) # vmix-remote-scripts-api"
+Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', $scriptsCmd -WorkingDirectory $repoDir -WindowStyle Hidden
 Start-Sleep -Milliseconds 400
 
+$localScripts = @(Get-LocalScriptFiles -ScriptsDir $scriptsDir | ForEach-Object { $_.BaseName })
 Write-Host "Started vMix snapshot watcher (SNAPS_DIR=$snapsDir, SNAP_DELAY_MS=$($envCfg['SNAP_DELAY_MS']))."
+Write-Host "Started local script controller (127.0.0.1:$($envCfg['SCRIPT_API_PORT']), SCRIPTS_DIR=$scriptsDir, scripts=$($localScripts.Count))."
+if ($localScripts.Count -gt 0) {
+    Write-Host "Available local scripts: $($localScripts -join ', ')"
+}
 Write-Host "vMix Remote ready at http://localhost:$($envCfg['HTTP_PORT'])/"

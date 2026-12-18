@@ -75,6 +75,10 @@
     .safe-footer{padding-bottom:calc(clamp(12px,0.9vw,28px) + env(safe-area-inset-bottom))}
     #ppt-dock{bottom:calc(var(--footer-h) - 1px)}
     .vol-readout{min-width:clamp(3ch,3.2vw,6.5ch)}
+    .script-switch{position:relative;display:inline-flex;align-items:center;width:clamp(34px,2.1vw,68px);height:clamp(20px,1.25vw,40px);border-radius:9999px;background:#262c36;border:1px solid #323a48;transition:background-color .18s ease,border-color .18s ease;flex-shrink:0}
+    .script-switch.on{background:#22c55e;border-color:#22c55e}
+    .script-switch-knob{position:absolute;left:clamp(2px,0.14vw,4px);width:clamp(14px,0.88vw,28px);height:clamp(14px,0.88vw,28px);border-radius:9999px;background:#f3f4f6;box-shadow:0 1px 2px rgba(0,0,0,.45);transition:transform .18s ease}
+    .script-switch.on .script-switch-knob{transform:translateX(clamp(14px,0.9vw,29px));background:#0f1115}
     @media (min-width:5120px){
       .app-shell{border-left-width:2px;border-right-width:2px}
     }
@@ -83,11 +87,19 @@
 </head>
 <body>
 <div class="app-shell">
-  <header class="sticky top-0 z-30 bg-[#0f1115]/95 backdrop-blur-md border-b border-[#262c36] px-3 sm:px-5 3xl:px-8 4xl:px-12 py-2.5 sm:py-3 4xl:py-5 flex items-center justify-between gap-2">
+  <header id="app-header" class="sticky top-0 z-30 bg-[#0f1115]/95 backdrop-blur-md border-b border-[#262c36] px-3 sm:px-5 3xl:px-8 4xl:px-12 py-2.5 sm:py-3 4xl:py-5 flex items-center justify-between gap-2">
     <h1 class="fs-lg font-semibold text-white truncate">vMix Remote</h1>
-    <div class="flex items-center gap-2 4xl:gap-4 shrink-0">
-      <span id="conn-text" class="fs-sm text-[#9ca3af]">Connecting…</span>
-      <span id="conn-dot" class="conn-dot rounded-full bg-[#6b7280]"></span>
+    <div class="flex items-center gap-2 sm:gap-3 4xl:gap-5 shrink-0">
+      <button id="btn-scripts-open" type="button" aria-haspopup="dialog" aria-controls="scripts-modal"
+        class="inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#181c24] hover:bg-[#202530] border border-[#262c36] text-[#d1d5db] fs-xs font-semibold active:scale-95 transition cursor-pointer">
+        <span id="scripts-header-dot" class="w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#6b7280] shrink-0"></span>
+        <span>Scripts</span>
+        <span id="scripts-header-badge" class="px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#262c36] text-[#9ca3af] tabular-nums leading-none">0</span>
+      </button>
+      <div class="flex items-center gap-2 4xl:gap-4 shrink-0">
+        <span id="conn-text" class="fs-sm text-[#9ca3af]">Connecting…</span>
+        <span id="conn-dot" class="conn-dot rounded-full bg-[#6b7280]"></span>
+      </div>
     </div>
   </header>
 
@@ -189,14 +201,44 @@
   </footer>
 </div>
 
+<!-- Scripts Modal (minimalist, managed in scripts/*.ps1) -->
+<div id="scripts-modal" role="dialog" aria-modal="true" aria-labelledby="scripts-modal-title"
+  class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 4xl:p-8">
+  <div class="w-full max-w-md 3xl:max-w-xl 4xl:max-w-3xl max-h-[80dvh] panel-card bg-[#141820] border border-[#262c36] shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden">
+    <!-- Single Compact Header + Actions -->
+    <div class="flex items-center justify-between gap-2 px-3.5 4xl:px-6 py-2.5 4xl:py-4 border-b border-[#262c36]">
+      <div class="flex items-center gap-2 min-w-0">
+        <h2 id="scripts-modal-title" class="fs-base font-bold text-white truncate">Scripts</h2>
+        <span id="scripts-summary" class="fs-xs font-semibold text-[#9ca3af] tabular-nums shrink-0">0</span>
+      </div>
+      <div class="flex items-center gap-1.5 4xl:gap-2.5 shrink-0">
+        <button id="btn-scripts-all-on" type="button" class="px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md bg-[#181c24] hover:bg-[#162b20] disabled:opacity-35 disabled:cursor-not-allowed border border-[#262c36] text-[#86efac] fs-xs font-semibold active:scale-95 transition cursor-pointer">All On</button>
+        <button id="btn-scripts-stop-all" type="button" class="px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md bg-[#ff6b5b]/15 hover:bg-[#ff6b5b] disabled:opacity-35 border border-[#ff6b5b]/45 text-[#ff6b5b] hover:text-[#0f1115] fs-xs font-bold active:scale-95 transition cursor-pointer">Stop All</button>
+        <button id="btn-scripts-close" type="button" aria-label="Close"
+          class="w-7 h-7 4xl:w-12 4xl:h-12 rounded-md hover:bg-[#202530] text-[#9ca3af] hover:text-white flex items-center justify-center fs-md leading-none active:scale-95 transition cursor-pointer">×</button>
+      </div>
+    </div>
+
+    <!-- Transient Status / Error -->
+    <div id="scripts-msg" class="hidden px-3.5 4xl:px-6 py-1.5 4xl:py-2.5 border-b border-[#262c36] fs-xs font-medium"></div>
+
+    <!-- Compact List -->
+    <div class="flex-1 overflow-y-auto">
+      <div id="scripts-list" class="divide-y divide-[#1f2530]"></div>
+      <p id="scripts-empty" class="hidden text-center py-6 px-4 text-[#7d8590] fs-xs">No scripts in <code class="text-[#d1d5db]">scripts/</code></p>
+    </div>
+  </div>
+</div>
+
 <script src="/config.js"></script>
 <script>
 /* ================= CONFIG ================= */
 const CFG = {
-  api: '/api/',          // nginx forwards this to vMix (VMIX_HOST:VMIX_PORT/api/)
-  pollMs: 500,           // overridden by .env POLL_MS via /config.js
-  snapshots: true,       // live Preview & Program snapshots from /snaps/program.jpg, preview.jpg
-  snapMs: 120,           // overridden by .env SNAP_UI_MS via /config.js
+  api: '/api/',                  // nginx forwards this to vMix (VMIX_HOST:VMIX_PORT/api/)
+  scriptsApi: '/scripts-api/',   // nginx forwards this to local script controller (127.0.0.1:SCRIPT_API_PORT)
+  pollMs: 500,                   // overridden by .env POLL_MS via /config.js
+  snapshots: true,               // live Preview & Program snapshots from /snaps/program.jpg, preview.jpg
+  snapMs: 120,                   // overridden by .env SNAP_UI_MS via /config.js
   ...(window.VMIX_CFG || {})
 };
 
@@ -210,8 +252,14 @@ const deckHold = { preview: 0, program: 0 };
 const lastSeekSend = { preview: 0, program: 0 };
 const thumbSig = { preview: '', program: '' };
 
+let localScripts = [];
+let scriptsModalOpen = false, scriptsApiOnline = true, scriptsBusy = false;
+let scriptsMsgTimer = null, scriptsPollTimer = null, expandedLogScript = null;
+const scriptLogsCache = {};
+
 const $ = (id) => document.getElementById(id);
 const el = {
+  header: $('app-header'),
   main: $('main-content'), pThumb: $('preview-thumb'), pTitle: $('preview-title'), pTimer: $('preview-timer'),
   gThumb: $('program-thumb'), gTitle: $('program-title'), gTimer: $('program-timer'), fade: $('fade-overlay'),
   dock: $('ppt-dock'), pptGrid: $('ppt-grid'), pRow: $('preview-ppt-row'), gRow: $('program-ppt-row'),
@@ -220,7 +268,11 @@ const el = {
   lock: $('program-lock-btn'), lockTxt: $('program-lock-text'),
   cut: $('btn-cut'), fadeBtn: $('btn-fade'), search: $('search-input'), grid: $('inputs-grid'), empty: $('empty-state'),
   vol: $('volume-slider'), volVal: $('volume-value'), mute: $('btn-mute'), footer: $('master-footer'),
-  dot: $('conn-dot'), connTxt: $('conn-text')
+  dot: $('conn-dot'), connTxt: $('conn-text'),
+  scriptsOpenBtn: $('btn-scripts-open'), scriptsHeaderDot: $('scripts-header-dot'), scriptsHeaderBadge: $('scripts-header-badge'),
+  scriptsModal: $('scripts-modal'), scriptsCloseBtn: $('btn-scripts-close'), scriptsSummary: $('scripts-summary'),
+  scriptsList: $('scripts-list'), scriptsEmpty: $('scripts-empty'), scriptsMsg: $('scripts-msg'),
+  scriptsAllOn: $('btn-scripts-all-on'), scriptsStopAll: $('btn-scripts-stop-all')
 };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -481,12 +533,13 @@ function renderGrid() {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'panel-card text-left bg-[#181c24] hover:bg-[#202530] active:scale-[0.98] border border-[#262c36] p-2.5 sm:p-3 4xl:p-5 min-h-[82px] 4xl:min-h-[150px] flex flex-col justify-between transition cursor-pointer min-w-0';
-    const badge = isPg ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#ff6b5b] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Program</span>'
-                : isPv ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#22c55e] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Preview</span>' : '';
+    const pgBadge = isPg ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#ff6b5b] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Program</span>' : '';
+    const pvBadge = isPv ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#22c55e] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Preview</span>' : '';
+    const badge = (pgBadge || pvBadge) ? `<div class="flex items-center gap-1 shrink-0">${pgBadge}${pvBadge}</div>` : '';
     const tc = item.type === 'P' ? 'bg-[#3b2c1d] text-[#fb923c]' : 'bg-[#262c36] text-[#d1d5db]';
     const meta = item.type === 'P' ? `<span class="block fs-xs font-medium text-[#9ca3af] mt-1 tabular-nums">Slide ${item.slide} / ${item.totalSlides}</span>` : '';
     card.innerHTML = `<div class="flex items-center justify-between gap-1.5 w-full"><div class="flex items-center gap-1.5 4xl:gap-2.5 min-w-0"><span class="inline-flex items-center justify-center w-5 h-5 4xl:w-9 4xl:h-9 rounded 4xl:rounded-lg ${tc} fs-xs font-bold shrink-0">${item.type}</span><span class="fs-xs font-medium text-[#8b949e] truncate">Input ${item.id}</span></div>${badge}</div><div class="mt-2 4xl:mt-3"><p class="fs-base font-bold text-white leading-snug break-words">${esc(item.name)}</p>${meta}</div>`;
-    card.addEventListener('click', () => { if (item.id !== programId) send('PreviewInput', { Input: item.id }); });
+    card.addEventListener('click', () => { send('PreviewInput', { Input: item.key || item.id }); });
     el.grid.appendChild(card);
   });
 }
@@ -612,7 +665,228 @@ bindDeckRow('preview');
 bindDeckRow('program');
 el.lock.addEventListener('click', () => { isProgramPptLocked = !isProgramPptLocked; updateLockUI(); });
 
+/* ================= LOCAL SCRIPTS MODAL ================= */
+function fmtUptime(iso) {
+  if (!iso) return '';
+  const diff = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+  if (Number.isNaN(diff)) return '';
+  const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60), s = diff % 60;
+  return h > 0
+    ? `${h}h ${String(m).padStart(2, '0')}m`
+    : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function showScriptsMsg(text, tone = 'info') {
+  if (scriptsMsgTimer) clearTimeout(scriptsMsgTimer);
+  el.scriptsMsg.textContent = text;
+  el.scriptsMsg.className = 'px-3.5 4xl:px-6 py-1.5 4xl:py-2.5 border-b border-[#262c36] fs-xs font-medium ' + (
+    tone === 'error' ? 'bg-[#ff5c5c]/15 text-[#fca5a5]'
+    : tone === 'success' ? 'bg-[#22c55e]/15 text-[#86efac]'
+    : 'bg-[#11141b] text-[#9ca3af]'
+  );
+  scriptsMsgTimer = setTimeout(() => { el.scriptsMsg.classList.add('hidden'); }, 3500);
+}
+
+async function callScriptsApi(path, method = 'GET') {
+  try {
+    const r = await fetch(CFG.scriptsApi + path, { method, cache: 'no-store' });
+    const data = await r.json().catch(() => null);
+    scriptsApiOnline = true;
+    return { ok: r.ok && data && data.ok !== false, status: r.status, data };
+  } catch (e) {
+    scriptsApiOnline = false;
+    return { ok: false, status: 0, data: null };
+  }
+}
+
+function renderScriptsUI() {
+  const totalCount = localScripts.length;
+  const activeCount = localScripts.filter((s) => !!s.running).length;
+
+  // Header compact pill button
+  if (!scriptsApiOnline) {
+    el.scriptsOpenBtn.className = 'inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#181c24] hover:bg-[#202530] border border-[#262c36] text-[#9ca3af] fs-xs font-semibold active:scale-95 transition cursor-pointer';
+    el.scriptsHeaderDot.className = 'w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#ff5c5c] shrink-0';
+    el.scriptsHeaderBadge.className = 'px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#262c36] text-[#9ca3af] tabular-nums leading-none';
+    el.scriptsHeaderBadge.textContent = 'Off';
+  } else if (activeCount > 0) {
+    el.scriptsOpenBtn.className = 'inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#13241b] hover:bg-[#173024] border border-[#22c55e]/55 text-[#86efac] fs-xs font-semibold active:scale-95 transition cursor-pointer';
+    el.scriptsHeaderDot.className = 'w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#22c55e] shadow-[0_0_8px_#22c55e] shrink-0';
+    el.scriptsHeaderBadge.className = 'px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#22c55e] text-[#0f1115] font-bold tabular-nums leading-none';
+    el.scriptsHeaderBadge.textContent = `${activeCount} ON`;
+  } else {
+    el.scriptsOpenBtn.className = 'inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#181c24] hover:bg-[#202530] border border-[#262c36] text-[#d1d5db] fs-xs font-semibold active:scale-95 transition cursor-pointer';
+    el.scriptsHeaderDot.className = 'w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#6b7280] shrink-0';
+    el.scriptsHeaderBadge.className = 'px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#262c36] text-[#9ca3af] tabular-nums leading-none';
+    el.scriptsHeaderBadge.textContent = String(totalCount);
+  }
+
+  if (!scriptsModalOpen) return;
+
+  // Summary badge
+  if (!scriptsApiOnline) {
+    el.scriptsSummary.textContent = 'Offline';
+    el.scriptsSummary.className = 'fs-xs font-semibold text-[#fca5a5] shrink-0';
+  } else if (activeCount > 0) {
+    el.scriptsSummary.textContent = `${activeCount}/${totalCount}`;
+    el.scriptsSummary.className = 'fs-xs font-semibold text-[#22c55e] tabular-nums shrink-0';
+  } else {
+    el.scriptsSummary.textContent = `${totalCount}`;
+    el.scriptsSummary.className = 'fs-xs font-semibold text-[#7d8590] tabular-nums shrink-0';
+  }
+
+  el.scriptsAllOn.disabled = !scriptsApiOnline || totalCount === 0 || scriptsBusy;
+  el.scriptsStopAll.disabled = !scriptsApiOnline || scriptsBusy;
+  el.scriptsStopAll.className = 'px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md border fs-xs font-bold active:scale-95 disabled:opacity-35 transition cursor-pointer ' + (
+    activeCount > 0
+      ? 'bg-[#ff6b5b] hover:bg-[#ff7f70] border-[#ff6b5b] text-[#0f1115]'
+      : 'bg-[#ff6b5b]/15 hover:bg-[#ff6b5b] border-[#ff6b5b]/45 text-[#ff6b5b] hover:text-[#0f1115]'
+  );
+
+  el.scriptsEmpty.classList.toggle('hidden', totalCount > 0 || !scriptsApiOnline);
+  el.scriptsList.classList.toggle('hidden', totalCount === 0);
+  el.scriptsList.innerHTML = '';
+
+  localScripts.forEach((item) => {
+    const on = !!item.running;
+    const showLogs = expandedLogScript === item.name;
+    const uptime = on ? fmtUptime(item.startedAt) : '';
+    const dotClass = on ? 'bg-[#22c55e] shadow-[0_0_6px_#22c55e]' : 'bg-[#4b5563]';
+
+    const row = document.createElement('div');
+    row.className = on ? 'bg-[#22c55e]/[0.06]' : '';
+
+    const logLines = scriptLogsCache[item.name];
+    const logText = Array.isArray(logLines)
+      ? (logLines.length ? logLines.join('\n') : 'No log output yet.')
+      : 'Loading…';
+
+    const detailsMeta = [
+      on ? `Running${uptime ? ' · ' + uptime : ''}` : 'Stopped',
+      item.description || ''
+    ].filter(Boolean).join(' — ');
+
+    row.innerHTML = `
+      <div class="flex items-center justify-between gap-2.5 4xl:gap-4 px-3.5 4xl:px-6 py-2.5 4xl:py-4">
+        <button type="button" data-logs-btn title="${esc(item.name + (item.description ? ' — ' + item.description : ''))}"
+          class="flex items-center gap-2 4xl:gap-3 min-w-0 flex-1 text-left cursor-pointer group">
+          <span class="w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full shrink-0 ${dotClass}"></span>
+          <span class="fs-sm font-semibold text-white group-hover:text-[#93c5fd] truncate transition">${esc(item.name)}</span>
+          ${uptime ? `<span class="fs-xs text-[#22c55e]/80 tabular-nums shrink-0">${esc(uptime)}</span>` : ''}
+        </button>
+        <div class="flex items-center gap-2 4xl:gap-3 shrink-0">
+          <button type="button" data-logs-icon title="View logs" aria-label="View logs for ${esc(item.name)}"
+            class="w-6 h-6 4xl:w-10 4xl:h-10 rounded flex items-center justify-center transition cursor-pointer ${showLogs ? 'text-[#60a5fa] bg-[#202530]' : 'text-[#6b7280] hover:text-white hover:bg-[#202530]'}">
+            <svg class="w-3.5 h-3.5 4xl:w-6 4xl:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          </button>
+          <button type="button" data-toggle-btn role="switch" aria-checked="${on}" aria-label="Toggle ${esc(item.name)}" ${scriptsBusy ? 'disabled' : ''}
+            class="script-switch ${on ? 'on' : ''} cursor-pointer disabled:opacity-50"><span class="script-switch-knob"></span></button>
+        </div>
+      </div>
+      ${showLogs ? `<div class="border-t border-[#1f2530] bg-[#090b0e] px-3.5 4xl:px-6 py-2 4xl:py-3.5"><p class="fs-xs text-[#7d8590] mb-1.5 truncate">${esc(detailsMeta)}</p><pre data-log-pre class="font-mono fs-xs text-[#d1d5db] max-h-36 4xl:max-h-60 overflow-y-auto whitespace-pre-wrap break-words m-0 leading-relaxed">${esc(logText)}</pre></div>` : ''}
+    `;
+
+    const toggleLogs = () => {
+      expandedLogScript = expandedLogScript === item.name ? null : item.name;
+      renderScriptsUI();
+      if (expandedLogScript) fetchScriptLogs(expandedLogScript);
+    };
+    row.querySelector('[data-toggle-btn]').addEventListener('click', () => toggleLocalScript(item.name, !on));
+    row.querySelector('[data-logs-btn]').addEventListener('click', toggleLogs);
+    row.querySelector('[data-logs-icon]').addEventListener('click', toggleLogs);
+    el.scriptsList.appendChild(row);
+
+    if (showLogs) {
+      const pre = row.querySelector('[data-log-pre]');
+      if (pre) pre.scrollTop = pre.scrollHeight;
+    }
+  });
+}
+
+async function fetchScriptsList() {
+  const res = await callScriptsApi('list');
+  if (res.ok && Array.isArray(res.data.scripts)) {
+    localScripts = res.data.scripts;
+  } else if (!scriptsApiOnline && scriptsModalOpen) {
+    showScriptsMsg('Local script controller is not running. Re-run start-vmix-remote.bat on the vMix PC.', 'error');
+  }
+  renderScriptsUI();
+  if (scriptsModalOpen && expandedLogScript && scriptsApiOnline) {
+    fetchScriptLogs(expandedLogScript);
+  }
+}
+
+async function fetchScriptLogs(name) {
+  const res = await callScriptsApi('logs?name=' + encodeURIComponent(name));
+  if (res.ok && Array.isArray(res.data.lines)) {
+    scriptLogsCache[name] = res.data.lines;
+    if (scriptsModalOpen && expandedLogScript === name) renderScriptsUI();
+  }
+}
+
+async function toggleLocalScript(name, start) {
+  if (scriptsBusy) return;
+  scriptsBusy = true;
+  renderScriptsUI();
+  const action = start ? 'start' : 'stop';
+  const res = await callScriptsApi(`${action}?name=${encodeURIComponent(name)}`, 'POST');
+  scriptsBusy = false;
+  if (res.ok && Array.isArray(res.data.scripts)) {
+    localScripts = res.data.scripts;
+    if (expandedLogScript === name) fetchScriptLogs(name);
+  } else {
+    showScriptsMsg(`Failed to ${action} ${name}.`, 'error');
+  }
+  renderScriptsUI();
+}
+
+async function bulkScriptsAction(action, label) {
+  if (scriptsBusy) return;
+  scriptsBusy = true;
+  renderScriptsUI();
+  const res = await callScriptsApi(action, 'POST');
+  scriptsBusy = false;
+  if (res.ok && Array.isArray(res.data.scripts)) {
+    localScripts = res.data.scripts;
+    showScriptsMsg(label, action === 'start-all' ? 'success' : 'info');
+    if (expandedLogScript) fetchScriptLogs(expandedLogScript);
+  } else {
+    showScriptsMsg('Could not reach local script controller.', 'error');
+  }
+  renderScriptsUI();
+}
+
+function scheduleScriptsPoll() {
+  if (scriptsPollTimer) clearInterval(scriptsPollTimer);
+  scriptsPollTimer = setInterval(fetchScriptsList, scriptsModalOpen ? 1500 : 5000);
+}
+
+function openScriptsModal() {
+  scriptsModalOpen = true;
+  el.scriptsModal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  el.scriptsMsg.classList.add('hidden');
+  renderScriptsUI();
+  fetchScriptsList();
+  scheduleScriptsPoll();
+}
+
+function closeScriptsModal() {
+  scriptsModalOpen = false;
+  el.scriptsModal.classList.add('hidden');
+  document.body.style.overflow = '';
+  scheduleScriptsPoll();
+}
+
+el.scriptsOpenBtn.addEventListener('click', openScriptsModal);
+el.scriptsCloseBtn.addEventListener('click', closeScriptsModal);
+el.scriptsModal.addEventListener('click', (e) => { if (e.target === el.scriptsModal) closeScriptsModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && scriptsModalOpen) closeScriptsModal(); });
+el.scriptsAllOn.addEventListener('click', () => bulkScriptsAction('start-all', 'Started all scripts.'));
+el.scriptsStopAll.addEventListener('click', () => bulkScriptsAction('stop-all', 'Stopped all scripts.'));
+
 /* ================= START ================= */
+renderScriptsUI();
 syncDockOffsets();
 if (CFG.snapshots) {
   const tickSnaps = () => {
@@ -624,6 +898,8 @@ if (CFG.snapshots) {
 }
 poll();
 setInterval(poll, CFG.pollMs);
+fetchScriptsList();
+scheduleScriptsPoll();
 </script>
 </body>
 </html>
