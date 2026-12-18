@@ -1,0 +1,8 @@
+# Per-PC config & generated runtime files
+.env
+conf/nginx.conf
+html/config.js
+snaps/
+logs/
+temp/
+*.pid

@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>vMix Remote</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          screens: {
+            '3xl': '2560px',
+            '4xl': '3840px',
+            '5xl': '5120px'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --bg-app:#0f1115;
+      --accent-preview:#22c55e;
+      --accent-program:#ff6b5b;
+      --accent-blue:#60a5fa;
+      --shell-max:min(96vw,4480px);
+      --ui-scale:clamp(1,0.75 + 0.00018 * 100vw,2.35);
+      --fs-xs:clamp(10px,0.55vw,24px);
+      --fs-sm:clamp(11px,0.65vw,28px);
+      --fs-base:clamp(13px,0.78vw,34px);
+      --fs-md:clamp(15px,0.95vw,42px);
+      --fs-lg:clamp(17px,1.15vw,52px);
+      --radius:clamp(12px,0.8vw,28px);
+      --thumb-size:clamp(18px,1.1vw,44px);
+      --track-h:clamp(6px,0.38vw,16px);
+      --footer-h:64px;
+      --dock-h:0px;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:#090b0e;color:#f3f4f6;margin:0;min-height:100dvh;font-size:var(--fs-base)}
+    .app-shell{width:100%;max-width:var(--shell-max);min-height:100dvh;margin:0 auto;background:var(--bg-app);position:relative;display:flex;flex-direction:column}
+    @media (min-width:1281px){
+      .app-shell{border-left:1px solid #1a1e26;border-right:1px solid #1a1e26}
+    }
+    .panel-card{border-radius:var(--radius)}
+    .fs-xs{font-size:var(--fs-xs)}
+    .fs-sm{font-size:var(--fs-sm)}
+    .fs-base{font-size:var(--fs-base)}
+    .fs-md{font-size:var(--fs-md)}
+    .fs-lg{font-size:var(--fs-lg)}
+    .conn-dot{width:clamp(10px,0.65vw,26px);height:clamp(10px,0.65vw,26px)}
+    .step-btn{width:clamp(40px,2.4vw,84px);height:clamp(40px,2.4vw,84px);font-size:clamp(18px,1.25vw,44px)}
+    input[type=range].ppt-slider{-webkit-appearance:none;appearance:none;flex:1;height:var(--track-h);border-radius:9999px;background:#262c36;outline:none;cursor:pointer;min-width:0}
+    input[type=range].ppt-slider:disabled{opacity:.35;cursor:not-allowed}
+    #preview-slide-slider::-webkit-slider-thumb,#program-slide-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--thumb-size);height:var(--thumb-size);border-radius:9999px;cursor:pointer}
+    #preview-slide-slider::-webkit-slider-thumb{background:var(--accent-preview);border:clamp(2px,0.14vw,5px) solid #bbf7d0}
+    #program-slide-slider::-webkit-slider-thumb{background:var(--accent-program);border:clamp(2px,0.14vw,5px) solid #fecaca}
+    #preview-slide-slider::-moz-range-thumb{width:var(--thumb-size);height:var(--thumb-size);border-radius:9999px;background:var(--accent-preview);border:clamp(2px,0.14vw,5px) solid #bbf7d0}
+    #program-slide-slider::-moz-range-thumb{width:var(--thumb-size);height:var(--thumb-size);border-radius:9999px;background:var(--accent-program);border:clamp(2px,0.14vw,5px) solid #fecaca}
+    input[type=range].volume-slider{-webkit-appearance:none;appearance:none;width:100%;height:var(--track-h);border-radius:9999px;outline:none;cursor:pointer;background:#262c36}
+    input[type=range].volume-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:calc(var(--thumb-size) * 1.15);height:calc(var(--thumb-size) * 1.15);border-radius:9999px;background:var(--accent-blue);border:clamp(2px,0.14vw,5px) solid #93c5fd;cursor:pointer}
+    input[type=range].volume-slider::-moz-range-thumb{width:calc(var(--thumb-size) * 1.15);height:calc(var(--thumb-size) * 1.15);border-radius:9999px;background:var(--accent-blue);border:clamp(2px,0.14vw,5px) solid #93c5fd;cursor:pointer}
+    input[type=range].volume-slider.muted{opacity:.45}
+    input[type=range].volume-slider.muted::-webkit-slider-thumb{background:#9ca3af;border-color:#6b7280}
+    .fade-overlay{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .45s ease-in-out;z-index:20}
+    .fade-overlay.active{opacity:1}
+    @keyframes timerPulse{0%,100%{background-color:rgba(255,92,92,.14);border-color:rgba(255,92,92,.45)}50%{background-color:rgba(255,92,92,.28);border-color:rgba(255,92,92,.9)}}
+    .timer-warning{color:#ff5c5c!important;border-color:rgba(255,92,92,.6)!important;animation:timerPulse 1.1s ease-in-out infinite}
+    .timer-ended{color:#ff5c5c!important;background-color:rgba(255,92,92,.24)!important;border-color:#ff5c5c!important}
+    .snap{width:100%;height:100%;object-fit:cover;display:block}
+    .safe-footer{padding-bottom:calc(clamp(12px,0.9vw,28px) + env(safe-area-inset-bottom))}
+    #ppt-dock{bottom:calc(var(--footer-h) - 1px)}
+    .vol-readout{min-width:clamp(3ch,3.2vw,6.5ch)}
+    @media (min-width:5120px){
+      .app-shell{border-left-width:2px;border-right-width:2px}
+    }
+    ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:#0f1115}::-webkit-scrollbar-thumb{background:#262c36;border-radius:4px}
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="sticky top-0 z-30 bg-[#0f1115]/95 backdrop-blur-md border-b border-[#262c36] px-3 sm:px-5 3xl:px-8 4xl:px-12 py-2.5 sm:py-3 4xl:py-5 flex items-center justify-between gap-2">
+    <h1 class="fs-lg font-semibold text-white truncate">vMix Remote</h1>
+    <div class="flex items-center gap-2 4xl:gap-4 shrink-0">
+      <span id="conn-text" class="fs-sm text-[#9ca3af]">Connecting…</span>
+      <span id="conn-dot" class="conn-dot rounded-full bg-[#6b7280]"></span>
+    </div>
+  </header>
+
+  <main id="main-content" class="flex-1 px-3 sm:px-5 3xl:px-8 4xl:px-12 pt-3 sm:pt-4 4xl:pt-7 pb-24 transition-[padding] duration-200">
+    <!-- Preview & Program monitors -->
+    <section class="grid grid-cols-2 gap-2.5 sm:gap-4 3xl:gap-6 4xl:gap-8 items-stretch">
+      <!-- Preview (left, like vMix) -->
+      <div class="panel-card bg-[#181c24] border border-[#262c36] p-2 sm:p-3 3xl:p-4 4xl:p-6 flex flex-col min-w-0">
+        <div id="preview-thumb" class="relative w-full aspect-video rounded-lg 4xl:rounded-2xl overflow-hidden bg-[#0f1115]"></div>
+        <div class="mt-2 4xl:mt-4 px-0.5 flex flex-col flex-1 min-w-0">
+          <p class="fs-xs font-semibold text-[#22c55e] uppercase tracking-wide leading-tight truncate">Preview (next)</p>
+          <p id="preview-title" class="fs-base font-bold text-white truncate mt-0.5">–</p>
+          <div class="mt-1 min-h-[20px] 4xl:min-h-[36px] flex items-center">
+            <span id="preview-timer" class="hidden inline-flex items-center px-1.5 4xl:px-3 py-0.5 4xl:py-1 rounded-md border border-transparent fs-xs font-medium text-[#9ca3af] tabular-nums leading-tight truncate max-w-full"></span>
+          </div>
+        </div>
+      </div>
+      <!-- Program (right) -->
+      <div class="panel-card bg-[#181c24] border border-[#262c36] p-2 sm:p-3 3xl:p-4 4xl:p-6 flex flex-col min-w-0">
+        <div class="relative w-full aspect-video rounded-lg 4xl:rounded-2xl overflow-hidden bg-[#0f1115]">
+          <div id="program-thumb" class="w-full h-full"></div>
+          <div id="fade-overlay" class="fade-overlay"></div>
+        </div>
+        <div class="mt-2 4xl:mt-4 px-0.5 flex flex-col flex-1 min-w-0">
+          <p class="fs-xs font-semibold text-[#ff6b5b] uppercase tracking-wide leading-tight truncate">Program (on air)</p>
+          <p id="program-title" class="fs-base font-bold text-white truncate mt-0.5">–</p>
+          <div class="mt-1 min-h-[20px] 4xl:min-h-[36px] flex items-center">
+            <span id="program-timer" class="hidden inline-flex items-center px-1.5 4xl:px-3 py-0.5 4xl:py-1 rounded-md border border-transparent fs-xs font-medium text-[#9ca3af] tabular-nums leading-tight truncate max-w-full"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Transitions & Search -->
+    <section class="mt-3 sm:mt-4 4xl:mt-7 flex flex-col md:flex-row gap-2.5 sm:gap-3.5 4xl:gap-6 md:items-center">
+      <div class="grid grid-cols-2 gap-2.5 sm:gap-3 4xl:gap-5 md:w-[320px] lg:w-[380px] 3xl:w-[480px] 4xl:w-[680px] shrink-0">
+        <button id="btn-cut" type="button" class="panel-card w-full py-3 3xl:py-3.5 4xl:py-5 bg-[#ff6b5b] hover:bg-[#ff7f70] active:scale-[0.98] text-[#0f1115] font-bold fs-md transition cursor-pointer">Cut</button>
+        <button id="btn-fade" type="button" class="panel-card w-full py-3 3xl:py-3.5 4xl:py-5 bg-[#181c24] hover:bg-[#202530] active:scale-[0.98] border border-[#262c36] text-white font-bold fs-md transition cursor-pointer">Fade</button>
+      </div>
+      <div class="flex-1 min-w-0">
+        <input id="search-input" type="text" placeholder="Search inputs by name or number" autocomplete="off"
+          class="panel-card w-full bg-[#181c24] border border-[#262c36] focus:border-[#60a5fa] focus:outline-none px-3.5 4xl:px-6 py-3 3xl:py-3.5 4xl:py-5 fs-base text-white placeholder-[#7d8590] transition" />
+      </div>
+    </section>
+
+    <!-- Responsive inputs grid (scales up to 8K) -->
+    <section id="inputs-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 3xl:grid-cols-8 4xl:grid-cols-10 5xl:grid-cols-12 gap-2.5 sm:gap-3 3xl:gap-4 4xl:gap-6 mt-3.5 sm:mt-4 4xl:mt-7"></section>
+    <div id="empty-state" class="hidden text-center py-10 text-[#7d8590] fs-base">No inputs match your search.</div>
+  </main>
+
+  <!-- Media / Slide dock (PowerPoint slides + Video scrub) -->
+  <section id="ppt-dock" class="hidden fixed left-1/2 -translate-x-1/2 w-full max-w-[var(--shell-max)] bg-[#141820]/98 backdrop-blur-md border-t border-[#262c36] px-3 sm:px-5 3xl:px-8 4xl:px-12 py-2.5 4xl:py-4 z-30 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
+    <div id="ppt-grid" class="grid grid-cols-1 gap-2 sm:gap-3 4xl:gap-5">
+      <div id="preview-ppt-row" class="hidden panel-card bg-[#181c24] border border-[#262c36] px-2.5 sm:px-3 4xl:px-5 py-2 4xl:py-3.5">
+        <div class="flex items-center justify-between mb-1.5 4xl:mb-2.5 gap-2">
+          <span id="preview-slide-label" class="fs-xs font-bold tracking-wide text-[#22c55e] uppercase tabular-nums truncate"></span>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="preview-play-btn" class="hidden inline-flex items-center px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#202530] border border-[#2f3644] text-[#d1d5db] active:scale-95 transition cursor-pointer">Play</button>
+            <span class="fs-xs font-medium text-[#9ca3af]">Staged</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 4xl:gap-4">
+          <button type="button" id="preview-prev-btn" class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] active:scale-95 border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Previous">‹</button>
+          <input type="range" id="preview-slide-slider" class="ppt-slider" min="1" max="2" value="1" aria-label="Preview media slider" />
+          <button type="button" id="preview-next-btn" class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] active:scale-95 border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Next">›</button>
+        </div>
+      </div>
+      <div id="program-ppt-row" class="hidden panel-card bg-[#181c24] border border-[#262c36] px-2.5 sm:px-3 4xl:px-5 py-2 4xl:py-3.5">
+        <div class="flex items-center justify-between mb-1.5 4xl:mb-2.5 gap-2">
+          <span id="program-slide-label" class="fs-xs font-bold tracking-wide text-[#ff6b5b] uppercase tabular-nums truncate"></span>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="program-play-btn" disabled class="hidden inline-flex items-center px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#202530] disabled:opacity-35 disabled:cursor-not-allowed border border-[#2f3644] text-[#d1d5db] active:scale-95 transition cursor-pointer">Play</button>
+            <button type="button" id="program-lock-btn" class="inline-flex items-center gap-1 px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#202530] border border-[#2f3644] text-[#d1d5db] active:scale-95 transition cursor-pointer shrink-0" aria-pressed="true">
+              <span id="program-lock-text">Locked</span>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 4xl:gap-4">
+          <button type="button" id="program-prev-btn" disabled class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] disabled:opacity-35 disabled:cursor-not-allowed border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Previous live">‹</button>
+          <input type="range" id="program-slide-slider" class="ppt-slider" min="1" max="2" value="1" disabled aria-label="Program media slider" />
+          <button type="button" id="program-next-btn" disabled class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] disabled:opacity-35 disabled:cursor-not-allowed border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Next live">›</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Master volume -->
+  <footer id="master-footer" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[var(--shell-max)] bg-[#0f1115]/95 backdrop-blur-md border-t border-[#262c36] px-3.5 sm:px-5 3xl:px-8 4xl:px-12 pt-3 4xl:pt-5 safe-footer z-40">
+    <div class="flex items-center gap-2.5 sm:gap-4 4xl:gap-6 max-w-3xl 3xl:max-w-5xl 4xl:max-w-7xl mx-auto">
+      <span class="fs-sm font-bold text-white whitespace-nowrap shrink-0">
+        <span class="hidden sm:inline">Master </span>Volume
+      </span>
+      <div class="flex-1 flex items-center min-w-0">
+        <input id="volume-slider" type="range" min="0" max="100" value="100" class="volume-slider" aria-label="Master volume" />
+      </div>
+      <span id="volume-value" class="vol-readout fs-md font-bold text-white text-right tabular-nums shrink-0">100</span>
+      <button id="btn-mute" type="button" class="px-3 4xl:px-6 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl bg-[#181c24] border border-[#262c36] fs-sm font-semibold text-white active:scale-95 transition cursor-pointer shrink-0">Mute</button>
+    </div>
+  </footer>
+</div>
+
+<script src="/config.js"></script>
+<script>
+/* ================= CONFIG ================= */
+const CFG = {
+  api: '/api/',          // nginx forwards this to vMix (VMIX_HOST:VMIX_PORT/api/)
+  pollMs: 500,           // overridden by .env POLL_MS via /config.js
+  snapshots: true,       // live Preview & Program snapshots from /snaps/program.jpg, preview.jpg
+  snapMs: 120,           // overridden by .env SNAP_UI_MS via /config.js
+  ...(window.VMIX_CFG || {})
+};
+
+/* ================= STATE ================= */
+let inputs = [];          // built from vMix XML
+let programId = null, previewId = null;
+let master = { volume: 100, serverVolume: 100, muted: false };
+let connected = false, isFading = false, isProgramPptLocked = true;
+let searchQuery = '', gridSig = '', volHold = 0, muteHold = 0, lastSend = 0, cmdSeq = 0;
+const deckHold = { preview: 0, program: 0 };
+const lastSeekSend = { preview: 0, program: 0 };
+const thumbSig = { preview: '', program: '' };
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  main: $('main-content'), pThumb: $('preview-thumb'), pTitle: $('preview-title'), pTimer: $('preview-timer'),
+  gThumb: $('program-thumb'), gTitle: $('program-title'), gTimer: $('program-timer'), fade: $('fade-overlay'),
+  dock: $('ppt-dock'), pptGrid: $('ppt-grid'), pRow: $('preview-ppt-row'), gRow: $('program-ppt-row'),
+  pPrev: $('preview-prev-btn'), pNext: $('preview-next-btn'), pSl: $('preview-slide-slider'), pLbl: $('preview-slide-label'), pPlay: $('preview-play-btn'),
+  gPrev: $('program-prev-btn'), gNext: $('program-next-btn'), gSl: $('program-slide-slider'), gLbl: $('program-slide-label'), gPlay: $('program-play-btn'),
+  lock: $('program-lock-btn'), lockTxt: $('program-lock-text'),
+  cut: $('btn-cut'), fadeBtn: $('btn-fade'), search: $('search-input'), grid: $('inputs-grid'), empty: $('empty-state'),
+  vol: $('volume-slider'), volVal: $('volume-value'), mute: $('btn-mute'), footer: $('master-footer'),
+  dot: $('conn-dot'), connTxt: $('conn-text')
+};
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const byId = (id) => inputs.find((i) => i.id === id) || null;
+const fmt = (sec) => { const s = Math.max(0, Math.floor(sec || 0)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+/* ================= vMix API ================= */
+async function send(fn, params = {}) {
+  cmdSeq++;
+  const qs = new URLSearchParams({ Function: fn, ...params });
+  try {
+    const r = await fetch(CFG.api + '?' + qs.toString(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+  }
+  catch (e) { setConn(false); }
+  setTimeout(poll, 150);
+}
+
+function typeLetter(t) {
+  t = (t || '').toLowerCase();
+  if (t === 'video' || t === 'videolist' || t === 'audiofile') return 'V';
+  if (t === 'image' || t === 'photos') return 'I';
+  if (t === 'powerpoint') return 'P';
+  if (t === 'gt' || t === 'xaml' || t === 'title') return 'T';
+  if (t === 'colour' || t === 'color') return 'I';
+  return 'C';
+}
+
+function parseState(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+  if (doc.querySelector('parsererror')) throw new Error('bad xml');
+  const list = [];
+  doc.querySelectorAll('vmix > inputs > input').forEach((n) => {
+    const type = typeLetter(n.getAttribute('type'));
+    const it = {
+      id: parseInt(n.getAttribute('number'), 10),
+      key: n.getAttribute('key'),
+      type,
+      name: n.getAttribute('title') || ('Input ' + n.getAttribute('number')),
+      state: n.getAttribute('state') || '',
+      positionMs: parseInt(n.getAttribute('position'), 10) || 0,
+      durationMs: parseInt(n.getAttribute('duration'), 10) || 0,
+      currentTime: (parseInt(n.getAttribute('position'), 10) || 0) / 1000,
+      duration: (parseInt(n.getAttribute('duration'), 10) || 0) / 1000
+    };
+    if (type === 'P') {
+      const items = n.querySelectorAll('list > item');
+      const rawDur = parseInt(n.getAttribute('duration'), 10);
+      it.slide = parseInt(n.getAttribute('selectedIndex'), 10) || 1;
+      // vMix 28 reports PowerPoint position/duration as 0-based slide index/max index when <list> is omitted
+      const inferredTotal = items.length || (!Number.isNaN(rawDur) && rawDur >= 0 ? rawDur + 1 : 0);
+      it.totalSlides = Math.max(it.slide, inferredTotal, 1);
+      it.slideTitles = Array.from(items).map((x) => (x.textContent || '').trim());
+    }
+    list.push(it);
+  });
+  inputs = list;
+  const a = doc.querySelector('vmix > active'), p = doc.querySelector('vmix > preview');
+  programId = a ? parseInt(a.textContent, 10) : null;
+  previewId = p ? parseInt(p.textContent, 10) : null;
+  const m = doc.querySelector('vmix > audio > master');
+  if (m) {
+    const amp = parseFloat(m.getAttribute('volume'));
+    if (!Number.isNaN(amp)) {
+      const uiVol = Math.round(Math.pow(Math.max(0, Math.min(100, amp)) / 100, 0.25) * 100);
+      master.serverVolume = uiVol;
+      if (Date.now() >= volHold) master.volume = uiVol;
+    }
+    if (Date.now() >= muteHold) {
+      master.muted = (m.getAttribute('muted') || '').toLowerCase() === 'true';
+    }
+  }
+}
+
+let polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  const seqAtStart = cmdSeq;
+  try {
+    const r = await fetch(CFG.api, { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const xmlText = await r.text();
+    if (seqAtStart !== cmdSeq) return;
+    const prevProgram = programId;
+    parseState(xmlText);
+    if (prevProgram !== programId) isProgramPptLocked = true;
+    setConn(true);
+    render();
+  } catch (e) { setConn(false); }
+  finally { polling = false; }
+}
+
+function setConn(ok) {
+  connected = ok;
+  el.dot.className = 'conn-dot rounded-full ' + (ok ? 'bg-[#22c55e] shadow-[0_0_8px_#22c55e]' : 'bg-[#ff5c5c]');
+  el.connTxt.textContent = ok ? 'Connected' : 'No connection';
+}
+
+/* ================= THUMBNAILS ================= */
+function buildThumb(item) {
+  if (!item) return '';
+  if (item.type === 'V') return `<div class="w-full h-full bg-gradient-to-br from-[#233a57] via-[#1b2c43] to-[#111c2d] flex items-center justify-center relative"><div class="w-10 h-10 4xl:w-20 4xl:h-20 rounded-full bg-white/10 border border-white/25 flex items-center justify-center"><svg class="w-4 h-4 4xl:w-9 4xl:h-9 text-white ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><span class="absolute bottom-1.5 right-2 fs-xs font-semibold tracking-wider text-white/60 uppercase">Video</span></div>`;
+  if (item.type === 'P') { const t = (item.slideTitles && item.slideTitles[item.slide - 1]) || ('Slide ' + item.slide); return `<div class="w-full h-full bg-gradient-to-br from-[#3b2919] via-[#281c14] to-[#161110] p-2.5 4xl:p-5 flex flex-col justify-between"><div class="flex items-center justify-between"><span class="fs-xs font-bold uppercase tracking-wider text-[#fb923c]">Slide ${item.slide} / ${item.totalSlides}</span><span class="w-2 h-2 4xl:w-4 4xl:h-4 rounded-full bg-[#fb923c]"></span></div><p class="fs-sm font-semibold text-white leading-tight line-clamp-2">${esc(t)}</p><div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-[#fb923c]" style="width:${(item.slide / item.totalSlides) * 100}%"></div></div></div>`; }
+  if (item.type === 'C') return `<div class="w-full h-full bg-gradient-to-br from-[#1f3b32] via-[#152822] to-[#0f1714] flex items-center justify-center relative"><svg class="w-7 h-7 4xl:w-16 4xl:h-16 text-[#6ee7b7]/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span class="absolute bottom-1.5 right-2 fs-xs font-semibold tracking-wider text-[#6ee7b7]/70 uppercase">Camera</span></div>`;
+  if (item.type === 'T') return `<div class="w-full h-full bg-gradient-to-br from-[#2e2644] via-[#1f1a2e] to-[#12101a] p-2 4xl:p-4 flex flex-col justify-end"><div class="bg-black/55 border-l-2 4xl:border-l-4 border-[#a78bfa] px-2 4xl:px-4 py-1 4xl:py-2 rounded-r"><p class="fs-xs font-bold text-white truncate">${esc(item.name)}</p></div></div>`;
+  return `<div class="w-full h-full bg-gradient-to-br from-[#2a3140] via-[#1c212c] to-[#12151c] flex items-center justify-center relative"><svg class="w-7 h-7 4xl:w-16 4xl:h-16 text-[#93c5fd]/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span class="absolute bottom-1.5 right-2 fs-xs font-semibold tracking-wider text-white/50 uppercase">Image</span></div>`;
+}
+
+const snapBusy = { preview: false, program: false };
+function refreshSnap(which, node, item) {
+  if (snapBusy[which]) return;
+  snapBusy[which] = true;
+  const url = `/snaps/${which}.jpg?t=${Date.now()}`;
+  const probe = new Image();
+  probe.onload = () => {
+    snapBusy[which] = false;
+    thumbSig[which] = '';
+    let img = node.querySelector('img.snap');
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'snap';
+      img.alt = which;
+      node.innerHTML = '';
+      node.appendChild(img);
+    }
+    img.src = url;
+  };
+  probe.onerror = () => {
+    snapBusy[which] = false;
+    const sig = which + (item ? item.id + item.type + (item.slide || '') : '');
+    if (node.querySelector('img.snap') || thumbSig[which] !== sig) {
+      thumbSig[which] = sig;
+      node.innerHTML = buildThumb(item);
+    }
+  };
+  probe.src = url;
+}
+
+function setThumb(which, node, item) {
+  if (CFG.snapshots) return;
+  const sig = which + (item ? item.id + item.type + (item.slide || '') : '');
+  if (thumbSig[which] === sig) return;
+  thumbSig[which] = sig;
+  node.innerHTML = buildThumb(item);
+}
+
+/* ================= RENDER ================= */
+function sliderFill(sl, color) {
+  const mn = Number(sl.min ?? 0), mx = Number(sl.max ?? 1), v = Number(sl.value ?? 0);
+  const pct = mx > mn ? ((v - mn) / (mx - mn)) * 100 : 100;
+  sl.style.background = `linear-gradient(to right,${color} 0%,${color} ${pct}%,#262c36 ${pct}%,#262c36 100%)`;
+}
+
+const isDeckItem = (item) => !!item && (item.type === 'P' || (item.type === 'V' && item.durationMs > 0));
+const DECK_STEP_MS = 10000;
+
+function deckLabel(which, item, val) {
+  const prefix = which === 'preview' ? 'PREVIEW' : 'LIVE';
+  if (item.type === 'P') return `${prefix} · Slide ${val ?? item.slide} / ${item.totalSlides}`;
+  const ms = val ?? item.positionMs;
+  return `${prefix} · ${fmt(ms / 1000)} / ${fmt(item.duration)}`;
+}
+
+function deckRefs(which) {
+  return which === 'preview'
+    ? { row: el.pRow, sl: el.pSl, lbl: el.pLbl, prev: el.pPrev, next: el.pNext, play: el.pPlay, color: '#22c55e', getItem: () => byId(previewId) }
+    : { row: el.gRow, sl: el.gSl, lbl: el.gLbl, prev: el.gPrev, next: el.gNext, play: el.gPlay, color: '#ff6b5b', getItem: () => byId(programId) };
+}
+
+function renderDeckRow(which, item) {
+  const d = deckRefs(which);
+  const show = isDeckItem(item);
+  d.row.classList.toggle('hidden', !show);
+  if (!show) return false;
+
+  const isVid = item.type === 'V';
+  d.play.classList.toggle('hidden', !isVid);
+  if (isVid) {
+    const running = item.state === 'Running';
+    d.play.textContent = running ? 'Pause' : 'Play';
+    d.play.classList.toggle('text-[#22c55e]', !running);
+    d.play.classList.toggle('text-[#fbbf24]', running);
+  }
+  d.prev.title = isVid ? 'Back 10s' : 'Previous slide';
+  d.next.title = isVid ? 'Forward 10s' : 'Next slide';
+  d.prev.setAttribute('aria-label', d.prev.title);
+  d.next.setAttribute('aria-label', d.next.title);
+
+  if (Date.now() >= deckHold[which]) {
+    if (isVid) {
+      d.sl.min = 0;
+      d.sl.max = item.durationMs;
+      d.sl.step = 500;
+      d.sl.value = Math.min(item.positionMs, item.durationMs);
+    } else {
+      d.sl.min = 1;
+      d.sl.max = item.totalSlides;
+      d.sl.step = 1;
+      d.sl.value = item.slide;
+    }
+    d.lbl.textContent = deckLabel(which, item);
+    sliderFill(d.sl, d.color);
+  }
+  return true;
+}
+
+function renderTimer(node, item, live) {
+  if (!item || item.type !== 'V' || !item.duration) { node.classList.add('hidden'); node.classList.remove('timer-warning', 'timer-ended'); return; }
+  const elapsed = Math.min(item.currentTime, item.duration), remaining = Math.max(0, item.duration - elapsed);
+  const base = fmt(elapsed) + ' / ' + fmt(item.duration);
+  node.classList.remove('hidden', 'timer-warning', 'timer-ended');
+  if (live && remaining < 1 && item.currentTime > 0) { node.textContent = base + ' · ENDED'; node.classList.add('timer-ended'); }
+  else if (live && item.state === 'Running' && remaining <= 15) { node.textContent = base + ' · Ends in ' + Math.ceil(remaining) + 's'; node.classList.add('timer-warning'); }
+  else node.textContent = base;
+}
+
+function syncDockOffsets() {
+  const footerH = el.footer ? el.footer.offsetHeight : 64;
+  const dockH = el.dock.classList.contains('hidden') ? 0 : el.dock.offsetHeight;
+  document.documentElement.style.setProperty('--footer-h', `${footerH}px`);
+  document.documentElement.style.setProperty('--dock-h', `${dockH}px`);
+  el.main.style.paddingBottom = `${footerH + dockH + 28}px`;
+}
+
+function render() {
+  const pv = byId(previewId), pg = byId(programId);
+
+  el.pTitle.textContent = pv ? pv.name : '–';
+  el.gTitle.textContent = pg ? pg.name : '–';
+  setThumb('preview', el.pThumb, pv);
+  setThumb('program', el.gThumb, pg);
+  renderTimer(el.pTimer, pv, false);
+  renderTimer(el.gTimer, pg, true);
+
+  const pvDeck = renderDeckRow('preview', pv);
+  const pgDeck = renderDeckRow('program', pg);
+  el.dock.classList.toggle('hidden', !(pvDeck || pgDeck));
+  el.pptGrid.classList.toggle('md:grid-cols-2', pvDeck && pgDeck);
+  el.pptGrid.classList.toggle('md:grid-cols-1', !(pvDeck && pgDeck));
+  if (pgDeck) updateLockUI();
+
+  syncDockOffsets();
+  renderGrid();
+  renderVolume();
+}
+
+function renderGrid() {
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = inputs.filter((i) => i.name.toLowerCase().includes(q) || ('input ' + i.id).includes(q) || String(i.id) === q);
+  const sig = q + '|' + programId + '|' + previewId + '|' + filtered.map((i) => i.id + i.name + (i.slide || '')).join(',');
+  if (sig === gridSig) return;
+  gridSig = sig;
+  el.grid.innerHTML = '';
+  el.empty.classList.toggle('hidden', filtered.length > 0);
+  filtered.forEach((item) => {
+    const isPg = item.id === programId, isPv = item.id === previewId;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'panel-card text-left bg-[#181c24] hover:bg-[#202530] active:scale-[0.98] border border-[#262c36] p-2.5 sm:p-3 4xl:p-5 min-h-[82px] 4xl:min-h-[150px] flex flex-col justify-between transition cursor-pointer min-w-0';
+    const badge = isPg ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#ff6b5b] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Program</span>'
+                : isPv ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#22c55e] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Preview</span>' : '';
+    const tc = item.type === 'P' ? 'bg-[#3b2c1d] text-[#fb923c]' : 'bg-[#262c36] text-[#d1d5db]';
+    const meta = item.type === 'P' ? `<span class="block fs-xs font-medium text-[#9ca3af] mt-1 tabular-nums">Slide ${item.slide} / ${item.totalSlides}</span>` : '';
+    card.innerHTML = `<div class="flex items-center justify-between gap-1.5 w-full"><div class="flex items-center gap-1.5 4xl:gap-2.5 min-w-0"><span class="inline-flex items-center justify-center w-5 h-5 4xl:w-9 4xl:h-9 rounded 4xl:rounded-lg ${tc} fs-xs font-bold shrink-0">${item.type}</span><span class="fs-xs font-medium text-[#8b949e] truncate">Input ${item.id}</span></div>${badge}</div><div class="mt-2 4xl:mt-3"><p class="fs-base font-bold text-white leading-snug break-words">${esc(item.name)}</p>${meta}</div>`;
+    card.addEventListener('click', () => { if (item.id !== programId) send('PreviewInput', { Input: item.id }); });
+    el.grid.appendChild(card);
+  });
+}
+
+function renderVolume() {
+  if (Date.now() >= volHold) el.vol.value = master.volume;
+  paintVolume();
+}
+function paintVolume() {
+  const v = +el.vol.value, m = master.muted, c = m ? '#6b7280' : '#60a5fa';
+  el.vol.style.background = `linear-gradient(to right,${c} 0%,${c} ${v}%,#262c36 ${v}%,#262c36 100%)`;
+  el.volVal.textContent = v;
+  el.vol.classList.toggle('muted', m);
+  el.mute.textContent = m ? 'Muted' : 'Mute';
+  el.mute.className = 'px-3 4xl:px-6 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl border fs-sm font-semibold active:scale-95 transition cursor-pointer shrink-0 ' + (m ? 'bg-[#ff6b5b] border-[#ff6b5b] text-[#0f1115]' : 'bg-[#181c24] border-[#262c36] text-white');
+}
+function updateLockUI() {
+  el.gSl.disabled = el.gPrev.disabled = el.gNext.disabled = el.gPlay.disabled = isProgramPptLocked;
+  el.lock.setAttribute('aria-pressed', String(isProgramPptLocked));
+  el.lockTxt.textContent = isProgramPptLocked ? 'Locked' : 'Unlocked';
+  el.lock.classList.toggle('text-[#22c55e]', !isProgramPptLocked);
+}
+
+/* ================= EVENTS ================= */
+if (typeof ResizeObserver !== 'undefined') {
+  const ro = new ResizeObserver(syncDockOffsets);
+  if (el.footer) ro.observe(el.footer);
+  if (el.dock) ro.observe(el.dock);
+}
+window.addEventListener('resize', syncDockOffsets);
+el.cut.addEventListener('click', () => send('Cut'));
+el.fadeBtn.addEventListener('click', () => {
+  if (isFading) return;
+  isFading = true; send('Fade'); setTimeout(() => { isFading = false; }, 1000);
+});
+el.search.addEventListener('input', (e) => { searchQuery = e.target.value; gridSig = ''; renderGrid(); });
+
+const holdVol = () => { volHold = Date.now() + 1500; };
+el.vol.addEventListener('pointerdown', holdVol);
+el.vol.addEventListener('touchstart', holdVol, { passive: true });
+el.vol.addEventListener('input', () => {
+  volHold = Date.now() + 1500;
+  const val = Math.round(+el.vol.value);
+  master.volume = val;
+  paintVolume();
+  const now = Date.now();
+  if (now - lastSend > 120) { lastSend = now; send('SetMasterVolume', { Value: val }); }
+});
+el.vol.addEventListener('change', () => {
+  volHold = Date.now() + 1200;
+  const val = Math.round(+el.vol.value);
+  master.volume = val;
+  paintVolume();
+  send('SetMasterVolume', { Value: val });
+});
+el.mute.addEventListener('click', () => {
+  muteHold = Date.now() + 1000;
+  master.muted = !master.muted;
+  paintVolume();
+  send(master.muted ? 'MasterAudioOff' : 'MasterAudioOn');
+});
+
+function bindDeckRow(which) {
+  const d = deckRefs(which);
+  const locked = () => which === 'program' && isProgramPptLocked;
+  const hold = (ms = 1500) => { deckHold[which] = Date.now() + ms; };
+
+  d.sl.addEventListener('pointerdown', () => { if (!locked()) hold(1500); });
+  d.sl.addEventListener('touchstart', () => { if (!locked()) hold(1500); }, { passive: true });
+  d.sl.addEventListener('input', () => {
+    if (locked()) return;
+    const item = d.getItem();
+    if (!isDeckItem(item)) return;
+    hold(1500);
+    const val = Math.round(+d.sl.value);
+    d.lbl.textContent = deckLabel(which, item, val);
+    sliderFill(d.sl, d.color);
+    if (item.type === 'V') {
+      const now = Date.now();
+      if (now - lastSeekSend[which] > 150) {
+        lastSeekSend[which] = now;
+        send('SetPosition', { Input: item.id, Value: val });
+      }
+    }
+  });
+  d.sl.addEventListener('change', () => {
+    if (locked()) return;
+    const item = d.getItem();
+    if (!isDeckItem(item)) return;
+    hold(1000);
+    const val = Math.round(+d.sl.value);
+    if (item.type === 'P') send('SelectIndex', { Input: item.id, Value: val });
+    else send('SetPosition', { Input: item.id, Value: val });
+  });
+
+  const stepDeck = (dir) => {
+    if (locked()) return;
+    const item = d.getItem();
+    if (!isDeckItem(item)) return;
+    if (item.type === 'P') {
+      send(dir < 0 ? 'PreviousPicture' : 'NextPicture', { Input: item.id });
+      return;
+    }
+    const base = Date.now() < deckHold[which] ? +d.sl.value : item.positionMs;
+    const target = Math.max(0, Math.min(item.durationMs, Math.round(base + dir * DECK_STEP_MS)));
+    hold(900);
+    d.sl.value = target;
+    d.lbl.textContent = deckLabel(which, item, target);
+    sliderFill(d.sl, d.color);
+    send('SetPosition', { Input: item.id, Value: target });
+  };
+
+  d.prev.addEventListener('click', () => stepDeck(-1));
+  d.next.addEventListener('click', () => stepDeck(1));
+  d.play.addEventListener('click', () => {
+    if (locked()) return;
+    const item = d.getItem();
+    if (item && item.type === 'V') send('PlayPause', { Input: item.id });
+  });
+}
+
+bindDeckRow('preview');
+bindDeckRow('program');
+el.lock.addEventListener('click', () => { isProgramPptLocked = !isProgramPptLocked; updateLockUI(); });
+
+/* ================= START ================= */
+syncDockOffsets();
+if (CFG.snapshots) {
+  const tickSnaps = () => {
+    refreshSnap('preview', el.pThumb, byId(previewId));
+    refreshSnap('program', el.gThumb, byId(programId));
+  };
+  tickSnaps();
+  setInterval(tickSnaps, CFG.snapMs);
+}
+poll();
+setInterval(poll, CFG.pollMs);
+</script>
+</body>
+</html>
