@@ -25,6 +25,10 @@ function Get-VmixEnv {
         SNAPS_DIR      = './snaps'
         SNAP_DELAY_MS  = '80'
         SNAP_UI_MS     = '120'
+        INPUT_SNAP_W   = '320'
+        INPUT_SNAP_Q   = '72'
+        INPUT_SNAP_LIVE_MS   = '2000'
+        INPUT_SNAP_STATIC_MS = '10000'
         POLL_MS        = '500'
         SCRIPTS_DIR    = './scripts'
         SCRIPT_API_PORT = '8089'
@@ -182,7 +186,6 @@ if ($mode -eq '-scripts') {
         if ($managed.ContainsKey($Name)) {
             $entry = $managed[$Name]
             if ($entry.Process -and -not $entry.Process.HasExited) { return $true }
-            $entry.Running = $false
         }
         return $false
     }
@@ -212,9 +215,6 @@ if ($mode -eq '-scripts') {
         $managed[$Name] = @{
             Process   = $proc
             StartedAt = [DateTime]::UtcNow.ToString('o')
-            OutLog    = $outLog
-            ErrLog    = $errLog
-            Running   = $true
         }
         return $true
     }
@@ -226,7 +226,7 @@ if ($mode -eq '-scripts') {
             if ($entry.Process -and -not $entry.Process.HasExited) {
                 Stop-Process -Id $entry.Process.Id -Force -ErrorAction SilentlyContinue
             }
-            $entry.Running = $false
+            $managed.Remove($Name)
         }
         Get-VmixRunningScriptProcesses -ScriptName $Name | ForEach-Object {
             Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
@@ -251,14 +251,11 @@ if ($mode -eq '-scripts') {
             $running = Test-ScriptRunning $name
             $startedAt = if ($running -and $managed.ContainsKey($name)) { [string]$managed[$name].StartedAt } else { '' }
             $desc = Get-ScriptDescription -FilePath $f.FullName
-            $tail = Get-ScriptLogs -Name $name
-            $lastLog = if ($tail.Count -gt 0) { $tail[$tail.Count - 1] } else { '' }
             $obj = [ordered]@{
                 name        = $name
                 description = $desc
                 running     = $running
                 startedAt   = $startedAt
-                lastLog     = $lastLog
             }
             $parts.Add((ConvertTo-Json -InputObject $obj -Compress))
         }
@@ -394,27 +391,94 @@ if ($mode -eq '-snaps') {
     $ErrorActionPreference = 'SilentlyContinue'
     $envCfg = Get-VmixEnv
     $snapDelayMs = [Math]::Max(20, [int]$envCfg['SNAP_DELAY_MS'])
+    $thumbW = [Math]::Max(120, [Math]::Min(1280, [int]$envCfg['INPUT_SNAP_W']))
+    $thumbQ = [Math]::Max(30, [Math]::Min(95, [int]$envCfg['INPUT_SNAP_Q']))
+    $liveIntervalMs = [Math]::Max(500, [int]$envCfg['INPUT_SNAP_LIVE_MS'])
+    $staticIntervalMs = [Math]::Max(2000, [int]$envCfg['INPUT_SNAP_STATIC_MS'])
     $apiBase = if ($env:VMIX_API_URL) { $env:VMIX_API_URL } else { "http://$($envCfg['VMIX_HOST']):$($envCfg['VMIX_PORT'])/api/" }
 
     $outDir = Resolve-VmixPath $envCfg['SNAPS_DIR']
     $tmpDir = Join-Path $outDir 'tmp'
+    $inputsDir = Join-Path $outDir 'inputs'
     $progTmp = Join-Path $tmpDir 'program.jpg'
     $prevTmp = Join-Path $tmpDir 'preview.jpg'
+    $inRawTmp = Join-Path $tmpDir 'input_raw.jpg'
+    $inThumbTmp = Join-Path $tmpDir 'input_thumb.jpg'
+    $manifestTmp = Join-Path $tmpDir 'manifest.json'
     $progDst = Join-Path $outDir 'program.jpg'
     $prevDst = Join-Path $outDir 'preview.jpg'
+    $manifestDst = Join-Path $inputsDir 'manifest.json'
 
     Add-Type -AssemblyName System.Net.Http
+    Add-Type -AssemblyName System.Drawing
     $client = New-Object System.Net.Http.HttpClient
     $client.Timeout = [TimeSpan]::FromSeconds(2)
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-    function Ensure-SnapDirs { if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null } }
+    $jpegCodec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() |
+        Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
+    $jpegParams = New-Object System.Drawing.Imaging.EncoderParameters(1)
+    $jpegParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]$thumbQ)
+
+    $inputMeta = @{}
+    $manifest = @{}
+    $lastExtraSnap = [DateTime]::MinValue
+
+    function Ensure-SnapDirs {
+        if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
+        if (-not (Test-Path $inputsDir)) { New-Item -ItemType Directory -Path $inputsDir -Force | Out-Null }
+    }
     function Remove-SnapDir { if (Test-Path $outDir) { Remove-Item -Path $outDir -Recurse -Force -ErrorAction SilentlyContinue } }
     function Publish-Snap($src, $dst) {
-        if (-not (Test-Path $src)) { return }
+        if (-not (Test-Path $src)) { return $false }
+        for ($attempt = 0; $attempt -lt 2; $attempt++) {
+            try {
+                if (Test-Path $dst) { [System.IO.File]::Replace($src, $dst, [NullString]::Value) }
+                else { Move-Item -Path $src -Destination $dst -Force }
+                return $true
+            } catch {
+                Start-Sleep -Milliseconds 15
+            }
+        }
+        return $false
+    }
+    function Save-ResizedThumb($srcPath, $dstPath) {
+        if (-not (Test-Path -LiteralPath $srcPath)) { return $false }
+        $ms = $null; $img = $null; $bmp = $null; $g = $null
         try {
-            if (Test-Path $dst) { [System.IO.File]::Replace($src, $dst, [NullString]::Value) }
-            else { Move-Item -Path $src -Destination $dst -Force }
-        } catch { }
+            $bytes = [System.IO.File]::ReadAllBytes($srcPath)
+            if (-not $bytes -or $bytes.Length -lt 64) { return $false }
+            $ms = New-Object System.IO.MemoryStream(,$bytes)
+            $img = [System.Drawing.Image]::FromStream($ms)
+            if ($img.Width -le 0 -or $img.Height -le 0) { return $false }
+            $tw = [Math]::Min($thumbW, $img.Width)
+            $th = [Math]::Max(1, [int][Math]::Round($tw * ($img.Height / [double]$img.Width)))
+            $bmp = New-Object System.Drawing.Bitmap($tw, $th)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBilinear
+            $g.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighSpeed
+            $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighSpeed
+            $g.DrawImage($img, 0, 0, $tw, $th)
+            if ($jpegCodec) { $bmp.Save($inThumbTmp, $jpegCodec, $jpegParams) }
+            else { $bmp.Save($inThumbTmp, [System.Drawing.Imaging.ImageFormat]::Jpeg) }
+            return (Publish-Snap $inThumbTmp $dstPath)
+        } catch {
+            return $false
+        } finally {
+            if ($g) { $g.Dispose() }
+            if ($bmp) { $bmp.Dispose() }
+            if ($img) { $img.Dispose() }
+            if ($ms) { $ms.Dispose() }
+        }
+    }
+    function Publish-Manifest {
+        $entries = New-Object System.Collections.Generic.List[string]
+        foreach ($k in $manifest.Keys) {
+            $entries.Add((ConvertTo-Json -InputObject ([string]$k) -Compress) + ':' + [long]$manifest[$k])
+        }
+        $json = '{' + ($entries -join ',') + '}'
+        [System.IO.File]::WriteAllText($manifestTmp, $json, $utf8NoBom)
+        [void](Publish-Snap $manifestTmp $manifestDst)
     }
 
     $null = Register-EngineEvent -SourceIdentifier ([System.Management.Automation.PsEngineEvent]::Exiting) -MessageData $outDir -Action {
@@ -429,27 +493,128 @@ if ($mode -eq '-snaps') {
                 $xml = [xml]($client.GetStringAsync($apiBase).GetAwaiter().GetResult())
                 if (-not $xml.vmix) { throw 'Invalid vMix XML' }
                 Ensure-SnapDirs
-                $pv = $xml.vmix.preview
+                $ac = ($xml.vmix.active | Out-String).Trim()
+                $pv = ($xml.vmix.preview | Out-String).Trim()
 
                 $r1 = $client.GetAsync("${apiBase}?Function=Snapshot&Value=$([uri]::EscapeDataString($progTmp))").GetAwaiter().GetResult()
                 $r1.EnsureSuccessStatusCode() | Out-Null
                 Start-Sleep -Milliseconds $snapDelayMs
-                Publish-Snap $progTmp $progDst
+                [void](Publish-Snap $progTmp $progDst)
 
                 if ($pv) {
                     $r2 = $client.GetAsync("${apiBase}?Function=SnapshotInput&Input=$pv&Value=$([uri]::EscapeDataString($prevTmp))").GetAwaiter().GetResult()
                     $r2.EnsureSuccessStatusCode() | Out-Null
                     Start-Sleep -Milliseconds $snapDelayMs
-                    Publish-Snap $prevTmp $prevDst
+                    [void](Publish-Snap $prevTmp $prevDst)
                 } else {
                     Start-Sleep -Milliseconds $snapDelayMs
                 }
+
+                # Per-input resized thumbnails (smart priority + round-robin)
+                $now = [DateTime]::UtcNow
+                $currentKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+                $best = $null
+                $bestScore = -1.0
+                $manifestDirty = $false
+
+                foreach ($inp in $xml.SelectNodes('/vmix/inputs/input')) {
+                    $rawKey = if ($inp.Attributes['key']) { $inp.Attributes['key'].Value.Trim() } else { '' }
+                    if (-not $rawKey -or $rawKey -notmatch '^[A-Za-z0-9-]+$') { continue }
+                    $inType = if ($inp.Attributes['type']) { $inp.Attributes['type'].Value.Trim().ToLowerInvariant() } else { '' }
+                    if ($inType -eq 'audio' -or $inType -eq 'audiofile') { continue }
+
+                    [void]$currentKeys.Add($rawKey)
+                    $num = if ($inp.Attributes['number']) { $inp.Attributes['number'].Value.Trim() } else { '' }
+                    $state = if ($inp.Attributes['state']) { $inp.Attributes['state'].Value.Trim() } else { '' }
+                    $selIdx = if ($inp.Attributes['selectedIndex']) { $inp.Attributes['selectedIndex'].Value.Trim() } else { '' }
+                    $pos = if ($inp.Attributes['position']) { $inp.Attributes['position'].Value.Trim() } else { '' }
+                    $title = if ($inp.Attributes['title']) { $inp.Attributes['title'].Value.Trim() } else { '' }
+
+                    $isDynamic = ($inType -in @('capture', 'ndi', 'srt', 'desktopcapture', 'browser', 'virtualset', 'replay', 'mix', 'stream', 'zoom', 'call')) -or
+                                 (($inType -eq 'video' -or $inType -eq 'videolist') -and $state -eq 'Running')
+                    $sig = if ($isDynamic) { "$state|$selIdx|$title" } else { "$state|$selIdx|$pos|$title" }
+                    $intervalMs = if ($isDynamic) { $liveIntervalMs } else { $staticIntervalMs }
+
+                    $meta = $inputMeta[$rawKey]
+                    $thumbPath = Join-Path $inputsDir ($rawKey + '.jpg')
+                    $exists = Test-Path -LiteralPath $thumbPath
+
+                    $score = -1.0
+                    if (-not $meta -or (-not $exists -and -not $meta.Failed)) {
+                        $score = 1000000.0
+                    } elseif ($meta.Failed) {
+                        $ageMs = ($now - $meta.LastSnap).TotalMilliseconds
+                        if ($ageMs -ge $staticIntervalMs) { $score = 1.0 }
+                    } elseif ($meta.Sig -ne $sig) {
+                        $score = 500000.0
+                    } else {
+                        $ageMs = ($now - $meta.LastSnap).TotalMilliseconds
+                        if ($ageMs -ge $intervalMs) {
+                            $score = $ageMs - $intervalMs + 1.0
+                        }
+                    }
+
+                    if ($score -gt $bestScore) {
+                        $bestScore = $score
+                        $best = @{ Key = $rawKey; Num = $num; Sig = $sig; Dst = $thumbPath; IsInitial = ($score -ge 500000.0) }
+                    }
+                }
+
+                # Clean up removed inputs
+                foreach ($k in @($manifest.Keys)) {
+                    if (-not $currentKeys.Contains($k)) {
+                        $oldPath = Join-Path $inputsDir ($k + '.jpg')
+                        if (Test-Path -LiteralPath $oldPath) { Remove-Item -LiteralPath $oldPath -Force -ErrorAction SilentlyContinue }
+                        $manifest.Remove($k)
+                        $inputMeta.Remove($k)
+                        $manifestDirty = $true
+                    }
+                }
+
+                if ($best) {
+                    $reusedSrc = $null
+                    if ($best.Num -eq $ac -and (Test-Path -LiteralPath $progDst)) { $reusedSrc = $progDst }
+                    elseif ($best.Num -eq $pv -and (Test-Path -LiteralPath $prevDst)) { $reusedSrc = $prevDst }
+
+                    $updated = $false
+                    $attempted = $false
+                    if ($reusedSrc) {
+                        $attempted = $true
+                        $updated = Save-ResizedThumb $reusedSrc $best.Dst
+                    } elseif ($best.IsInitial -or ($now - $lastExtraSnap).TotalMilliseconds -ge 350) {
+                        $attempted = $true
+                        $r3 = $client.GetAsync("${apiBase}?Function=SnapshotInput&Input=$([uri]::EscapeDataString($best.Key))&Value=$([uri]::EscapeDataString($inRawTmp))").GetAwaiter().GetResult()
+                        if ($r3.IsSuccessStatusCode) {
+                            Start-Sleep -Milliseconds $snapDelayMs
+                            $updated = Save-ResizedThumb $inRawTmp $best.Dst
+                            if (Test-Path -LiteralPath $inRawTmp) { Remove-Item -LiteralPath $inRawTmp -Force -ErrorAction SilentlyContinue }
+                            $lastExtraSnap = [DateTime]::UtcNow
+                        }
+                    }
+
+                    if ($updated) {
+                        $epochMs = [long][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                        $manifest[$best.Key] = $epochMs
+                        $inputMeta[$best.Key] = @{ LastSnap = [DateTime]::UtcNow; Sig = $best.Sig; Failed = $false }
+                        $manifestDirty = $true
+                    } elseif ($attempted) {
+                        $inputMeta[$best.Key] = @{ LastSnap = [DateTime]::UtcNow; Sig = $best.Sig; Failed = $true }
+                    }
+                }
+
+                if ($manifestDirty -or -not (Test-Path -LiteralPath $manifestDst)) {
+                    Publish-Manifest
+                }
             } catch {
+                $manifest.Clear()
+                $inputMeta.Clear()
                 Remove-SnapDir
                 Start-Sleep -Milliseconds 1000
             }
         }
     } finally {
+        $jpegParams.Dispose()
+        $client.Dispose()
         Remove-SnapDir
     }
     exit 0

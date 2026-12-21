@@ -22,209 +22,483 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root{
-      --bg-app:#0f1115;
-      --accent-preview:#22c55e;
-      --accent-program:#ff6b5b;
-      --accent-blue:#60a5fa;
-      --shell-max:min(96vw,4480px);
-      --ui-scale:clamp(1,0.75 + 0.00018 * 100vw,2.35);
-      --fs-xs:clamp(10px,0.55vw,24px);
-      --fs-sm:clamp(11px,0.65vw,28px);
-      --fs-base:clamp(13px,0.78vw,34px);
-      --fs-md:clamp(15px,0.95vw,42px);
-      --fs-lg:clamp(17px,1.15vw,52px);
-      --radius:clamp(12px,0.8vw,28px);
-      --thumb-size:clamp(18px,1.1vw,44px);
-      --track-h:clamp(6px,0.38vw,16px);
-      --footer-h:64px;
-      --dock-h:0px;
+    :root {
+      --bg-app: #0c0e12;
+      --accent-preview: #22c55e;
+      --accent-program: #ff6b5b;
+      --accent-blue: #60a5fa;
+      --shell-max: min(98vw, 4800px);
+      --fs-xs: clamp(10px, 0.54vw, 22px);
+      --fs-sm: clamp(11px, 0.64vw, 26px);
+      --fs-base: clamp(13px, 0.76vw, 32px);
+      --fs-md: clamp(14px, 0.88vw, 38px);
+      --radius: clamp(12px, 0.75vw, 26px);
+      --thumb-size: clamp(18px, 1.05vw, 42px);
+      --track-h: clamp(6px, 0.36vw, 15px);
     }
-    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-    body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:#090b0e;color:#f3f4f6;margin:0;min-height:100dvh;font-size:var(--fs-base)}
-    .app-shell{width:100%;max-width:var(--shell-max);min-height:100dvh;margin:0 auto;background:var(--bg-app);position:relative;display:flex;flex-direction:column}
-    @media (min-width:1281px){
-      .app-shell{border-left:1px solid #1a1e26;border-right:1px solid #1a1e26}
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #07080b;
+      color: #f3f4f6;
+      margin: 0;
+      font-size: var(--fs-base);
     }
-    .panel-card{border-radius:var(--radius)}
-    .fs-xs{font-size:var(--fs-xs)}
-    .fs-sm{font-size:var(--fs-sm)}
-    .fs-base{font-size:var(--fs-base)}
-    .fs-md{font-size:var(--fs-md)}
-    .fs-lg{font-size:var(--fs-lg)}
-    .conn-dot{width:clamp(10px,0.65vw,26px);height:clamp(10px,0.65vw,26px)}
-    .step-btn{width:clamp(40px,2.4vw,84px);height:clamp(40px,2.4vw,84px);font-size:clamp(18px,1.25vw,44px)}
-    input[type=range].ppt-slider{-webkit-appearance:none;appearance:none;flex:1;height:var(--track-h);border-radius:9999px;background:#262c36;outline:none;cursor:pointer;min-width:0}
-    input[type=range].ppt-slider:disabled{opacity:.35;cursor:not-allowed}
-    #preview-slide-slider::-webkit-slider-thumb,#program-slide-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--thumb-size);height:var(--thumb-size);border-radius:9999px;cursor:pointer}
-    #preview-slide-slider::-webkit-slider-thumb{background:var(--accent-preview);border:clamp(2px,0.14vw,5px) solid #bbf7d0}
-    #program-slide-slider::-webkit-slider-thumb{background:var(--accent-program);border:clamp(2px,0.14vw,5px) solid #fecaca}
-    #preview-slide-slider::-moz-range-thumb{width:var(--thumb-size);height:var(--thumb-size);border-radius:9999px;background:var(--accent-preview);border:clamp(2px,0.14vw,5px) solid #bbf7d0}
-    #program-slide-slider::-moz-range-thumb{width:var(--thumb-size);height:var(--thumb-size);border-radius:9999px;background:var(--accent-program);border:clamp(2px,0.14vw,5px) solid #fecaca}
-    input[type=range].volume-slider{-webkit-appearance:none;appearance:none;width:100%;height:var(--track-h);border-radius:9999px;outline:none;cursor:pointer;background:#262c36}
-    input[type=range].volume-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:calc(var(--thumb-size) * 1.15);height:calc(var(--thumb-size) * 1.15);border-radius:9999px;background:var(--accent-blue);border:clamp(2px,0.14vw,5px) solid #93c5fd;cursor:pointer}
-    input[type=range].volume-slider::-moz-range-thumb{width:calc(var(--thumb-size) * 1.15);height:calc(var(--thumb-size) * 1.15);border-radius:9999px;background:var(--accent-blue);border:clamp(2px,0.14vw,5px) solid #93c5fd;cursor:pointer}
-    input[type=range].volume-slider.muted{opacity:.45}
-    input[type=range].volume-slider.muted::-webkit-slider-thumb{background:#9ca3af;border-color:#6b7280}
-    .fade-overlay{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .45s ease-in-out;z-index:20}
-    .fade-overlay.active{opacity:1}
-    @keyframes timerPulse{0%,100%{background-color:rgba(255,92,92,.14);border-color:rgba(255,92,92,.45)}50%{background-color:rgba(255,92,92,.28);border-color:rgba(255,92,92,.9)}}
-    .timer-warning{color:#ff5c5c!important;border-color:rgba(255,92,92,.6)!important;animation:timerPulse 1.1s ease-in-out infinite}
-    .timer-ended{color:#ff5c5c!important;background-color:rgba(255,92,92,.24)!important;border-color:#ff5c5c!important}
-    .snap{width:100%;height:100%;object-fit:cover;display:block}
-    .safe-footer{padding-bottom:calc(clamp(12px,0.9vw,28px) + env(safe-area-inset-bottom))}
-    #ppt-dock{bottom:calc(var(--footer-h) - 1px)}
-    .vol-readout{min-width:clamp(3ch,3.2vw,6.5ch)}
-    .script-switch{position:relative;display:inline-flex;align-items:center;width:clamp(34px,2.1vw,68px);height:clamp(20px,1.25vw,40px);border-radius:9999px;background:#262c36;border:1px solid #323a48;transition:background-color .18s ease,border-color .18s ease;flex-shrink:0}
-    .script-switch.on{background:#22c55e;border-color:#22c55e}
-    .script-switch-knob{position:absolute;left:clamp(2px,0.14vw,4px);width:clamp(14px,0.88vw,28px);height:clamp(14px,0.88vw,28px);border-radius:9999px;background:#f3f4f6;box-shadow:0 1px 2px rgba(0,0,0,.45);transition:transform .18s ease}
-    .script-switch.on .script-switch-knob{transform:translateX(clamp(14px,0.9vw,29px));background:#0f1115}
-    @media (min-width:5120px){
-      .app-shell{border-left-width:2px;border-right-width:2px}
+
+    .app-shell {
+      width: 100%;
+      max-width: var(--shell-max);
+      height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg-app);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
-    ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:#0f1115}::-webkit-scrollbar-thumb{background:#262c36;border-radius:4px}
+
+    @media (min-width: 1281px) {
+      .app-shell {
+        border-left: 1px solid rgba(255, 255, 255, 0.06);
+        border-right: 1px solid rgba(255, 255, 255, 0.06);
+      }
+    }
+
+    @media (max-height: 540px) {
+      html, body { height: auto; overflow: auto; }
+      .app-shell { height: auto; min-height: 100dvh; overflow: visible; }
+      .inputs-scroll { overflow-y: visible; }
+    }
+
+    .panel-card { border-radius: var(--radius); }
+    .fs-xs { font-size: var(--fs-xs); }
+    .fs-sm { font-size: var(--fs-sm); }
+    .fs-base { font-size: var(--fs-base); }
+    .fs-md { font-size: var(--fs-md); }
+
+    .conn-dot {
+      width: clamp(8px, 0.52vw, 20px);
+      height: clamp(8px, 0.52vw, 20px);
+    }
+
+    .step-btn {
+      width: clamp(38px, 2.3vw, 80px);
+      height: clamp(38px, 2.3vw, 80px);
+      font-size: clamp(18px, 1.2vw, 42px);
+    }
+
+    /* Glass Overlay Pills inside Monitors & Cards */
+    .glass-pill {
+      background: rgba(9, 11, 14, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .monitor-scrim {
+      background: linear-gradient(
+        to top,
+        rgba(7, 9, 12, 0.9) 0%,
+        rgba(7, 9, 12, 0.48) 55%,
+        rgba(7, 9, 12, 0) 100%
+      );
+    }
+
+    /* Monitor State Rings */
+    .monitor-pvw {
+      box-shadow: 0 0 0 2px var(--accent-preview);
+    }
+    .monitor-pgm {
+      box-shadow: 0 0 0 2px var(--accent-program), 0 0 28px rgba(255, 107, 91, 0.24);
+    }
+
+    /* Minimalist Snapshot Frame */
+    .snap-frame {
+      position: relative;
+      overflow: hidden;
+      background: #090b0e;
+    }
+    .snap-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+    }
+    .snap-media {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: brightness(0.94);
+      transition: filter 0.18s ease;
+    }
+    .group:hover .snap-media,
+    .group:focus-visible .snap-media,
+    .state-preview .snap-media,
+    .state-program .snap-media {
+      filter: brightness(1.03);
+    }
+    .state-preview { box-shadow: 0 0 0 2px var(--accent-preview); }
+    .state-program { box-shadow: 0 0 0 2px var(--accent-program), 0 0 22px rgba(255, 107, 91, 0.22); }
+    .list-accent-preview { box-shadow: inset 3px 0 0 var(--accent-preview); }
+    .list-accent-program { box-shadow: inset 3px 0 0 var(--accent-program); }
+
+    /* Sliders */
+    input[type=range].ppt-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: var(--track-h);
+      border-radius: 9999px;
+      background: #262c36;
+      outline: none;
+      cursor: pointer;
+      min-width: 0;
+    }
+    input[type=range].ppt-slider:disabled { opacity: 0.35; cursor: not-allowed; }
+    #preview-slide-slider::-webkit-slider-thumb,
+    #program-slide-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+      border-radius: 9999px;
+      cursor: pointer;
+    }
+    #preview-slide-slider::-webkit-slider-thumb {
+      background: var(--accent-preview);
+      border: clamp(2px, 0.14vw, 5px) solid #bbf7d0;
+    }
+    #program-slide-slider::-webkit-slider-thumb {
+      background: var(--accent-program);
+      border: clamp(2px, 0.14vw, 5px) solid #fecaca;
+    }
+    #preview-slide-slider::-moz-range-thumb {
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+      border-radius: 9999px;
+      background: var(--accent-preview);
+      border: clamp(2px, 0.14vw, 5px) solid #bbf7d0;
+    }
+    #program-slide-slider::-moz-range-thumb {
+      width: var(--thumb-size);
+      height: var(--thumb-size);
+      border-radius: 9999px;
+      background: var(--accent-program);
+      border: clamp(2px, 0.14vw, 5px) solid #fecaca;
+    }
+
+    input[type=range].volume-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: clamp(10px, 0.55vw, 18px);
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+      background: #374151;
+    }
+    input[type=range].volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: clamp(22px, 1.3vw, 48px);
+      height: clamp(22px, 1.3vw, 48px);
+      border-radius: 9999px;
+      background: #ffffff;
+      border: clamp(3px, 0.18vw, 6px) solid var(--accent-blue);
+      box-shadow: 0 0 12px rgba(96, 165, 250, 0.65), 0 2px 6px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+    input[type=range].volume-slider::-moz-range-thumb {
+      width: clamp(22px, 1.3vw, 48px);
+      height: clamp(22px, 1.3vw, 48px);
+      border-radius: 9999px;
+      background: #ffffff;
+      border: clamp(3px, 0.18vw, 6px) solid var(--accent-blue);
+      box-shadow: 0 0 12px rgba(96, 165, 250, 0.65), 0 2px 6px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+    input[type=range].volume-slider.muted { opacity: 0.55; }
+    input[type=range].volume-slider.muted::-webkit-slider-thumb {
+      background: #d1d5db;
+      border-color: #6b7280;
+      box-shadow: none;
+    }
+    input[type=range].volume-slider.muted::-moz-range-thumb {
+      background: #d1d5db;
+      border-color: #6b7280;
+      box-shadow: none;
+    }
+
+    @keyframes timerPulse {
+      0%, 100% { background-color: rgba(255, 92, 92, 0.34); border-color: rgba(255, 92, 92, 0.65); }
+      50% { background-color: rgba(255, 92, 92, 0.56); border-color: rgba(255, 92, 92, 0.95); }
+    }
+    .timer-warning {
+      color: #fff !important;
+      animation: timerPulse 1.1s ease-in-out infinite;
+    }
+    .timer-ended {
+      color: #fff !important;
+      background-color: rgba(255, 92, 92, 0.72) !important;
+      border-color: #ff6b5b !important;
+    }
+
+    .safe-footer { padding-bottom: calc(clamp(10px, 0.8vw, 24px) + env(safe-area-inset-bottom)); }
+    #ppt-dock { bottom: 0; }
+    .vol-readout { min-width: clamp(3ch, 2.6vw, 5ch); }
+    .inputs-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .view-btn[aria-pressed="true"] {
+      background: #28303e;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Minimalist Script Toggle Switch */
+    .script-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: clamp(34px, 2.1vw, 68px);
+      height: clamp(20px, 1.25vw, 40px);
+      border-radius: 9999px;
+      background: #262c36;
+      border: 1px solid #323a48;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
+      flex-shrink: 0;
+    }
+    .script-switch.on { background: #22c55e; border-color: #22c55e; }
+    .script-switch-knob {
+      position: absolute;
+      left: clamp(2px, 0.14vw, 4px);
+      width: clamp(14px, 0.88vw, 28px);
+      height: clamp(14px, 0.88vw, 28px);
+      border-radius: 9999px;
+      background: #f3f4f6;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      transition: transform 0.18s ease;
+    }
+    .script-switch.on .script-switch-knob {
+      transform: translateX(clamp(14px, 0.9vw, 29px));
+      background: #0c0e12;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0c0e12; }
+    ::-webkit-scrollbar-thumb { background: #262c36; border-radius: 4px; }
   </style>
 </head>
 <body>
 <div class="app-shell">
-  <header id="app-header" class="sticky top-0 z-30 bg-[#0f1115]/95 backdrop-blur-md border-b border-[#262c36] px-3 sm:px-5 3xl:px-8 4xl:px-12 py-2.5 sm:py-3 4xl:py-5 flex items-center justify-between gap-2">
-    <h1 class="fs-lg font-semibold text-white truncate">vMix Remote</h1>
-    <div class="flex items-center gap-2 sm:gap-3 4xl:gap-5 shrink-0">
-      <button id="btn-scripts-open" type="button" aria-haspopup="dialog" aria-controls="scripts-modal"
-        class="inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#181c24] hover:bg-[#202530] border border-[#262c36] text-[#d1d5db] fs-xs font-semibold active:scale-95 transition cursor-pointer">
-        <span id="scripts-header-dot" class="w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#6b7280] shrink-0"></span>
-        <span>Scripts</span>
-        <span id="scripts-header-badge" class="px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#262c36] text-[#9ca3af] tabular-nums leading-none">0</span>
+  <!-- ULTRA-SLIM TOP HEADER -->
+  <header class="shrink-0 z-30 bg-[#0c0e12]/95 backdrop-blur-md border-b border-white/[0.06] px-3 sm:px-5 3xl:px-8 4xl:px-12 py-2 sm:py-2.5 4xl:py-4 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 4xl:gap-3 shrink-0 min-w-0">
+      <span id="conn-dot" class="conn-dot rounded-full bg-[#6b7280] shrink-0" title="Connection status"></span>
+      <h1 class="fs-md font-semibold tracking-tight text-white truncate">vMix Remote</h1>
+      <span id="conn-text" class="hidden sm:inline fs-xs text-[#6b7280] truncate">Connecting…</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btn-vol-open" type="button" aria-expanded="false" aria-controls="vol-popover" title="Master Volume"
+        class="inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#14171f] hover:bg-[#1e2430] border border-white/10 text-[#d1d5db] fs-xs font-semibold active:scale-95 transition cursor-pointer">
+        <svg id="vol-icon-on" class="w-3.5 h-3.5 4xl:w-6 4xl:h-6 text-[#60a5fa] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg id="vol-icon-muted" class="hidden w-3.5 h-3.5 4xl:w-6 4xl:h-6 text-[#ff6b5b] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+        <span id="vol-header-val" class="tabular-nums leading-none">100</span>
       </button>
-      <div class="flex items-center gap-2 4xl:gap-4 shrink-0">
-        <span id="conn-text" class="fs-sm text-[#9ca3af]">Connecting…</span>
-        <span id="conn-dot" class="conn-dot rounded-full bg-[#6b7280]"></span>
-      </div>
+
+      <button id="btn-scripts-open" type="button" aria-haspopup="dialog" aria-controls="scripts-modal" aria-label="Scripts" title="Scripts"
+        class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 4xl:w-12 4xl:h-12 rounded-full bg-[#14171f] hover:bg-[#1e2430] border border-white/10 text-[#9ca3af] hover:text-white active:scale-95 transition cursor-pointer shrink-0">
+        <svg class="w-3.5 h-3.5 4xl:w-6 4xl:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5" />
+          <line x1="12" y1="19" x2="20" y2="19" />
+        </svg>
+      </button>
     </div>
   </header>
 
-  <main id="main-content" class="flex-1 px-3 sm:px-5 3xl:px-8 4xl:px-12 pt-3 sm:pt-4 4xl:pt-7 pb-24 transition-[padding] duration-200">
-    <!-- Preview & Program monitors -->
-    <section class="grid grid-cols-2 gap-2.5 sm:gap-4 3xl:gap-6 4xl:gap-8 items-stretch">
-      <!-- Preview (left, like vMix) -->
-      <div class="panel-card bg-[#181c24] border border-[#262c36] p-2 sm:p-3 3xl:p-4 4xl:p-6 flex flex-col min-w-0">
-        <div id="preview-thumb" class="relative w-full aspect-video rounded-lg 4xl:rounded-2xl overflow-hidden bg-[#0f1115]"></div>
-        <div class="mt-2 4xl:mt-4 px-0.5 flex flex-col flex-1 min-w-0">
-          <p class="fs-xs font-semibold text-[#22c55e] uppercase tracking-wide leading-tight truncate">Preview (next)</p>
-          <p id="preview-title" class="fs-base font-bold text-white truncate mt-0.5">–</p>
-          <div class="mt-1 min-h-[20px] 4xl:min-h-[36px] flex items-center">
-            <span id="preview-timer" class="hidden inline-flex items-center px-1.5 4xl:px-3 py-0.5 4xl:py-1 rounded-md border border-transparent fs-xs font-medium text-[#9ca3af] tabular-nums leading-tight truncate max-w-full"></span>
-          </div>
+  <!-- PINNED BROADCAST CONSOLE DECK (MONITORS + INTEGRATED TOOLBAR) -->
+  <div class="shrink-0 z-20 bg-[#0c0e12] border-b border-white/[0.07] px-3 sm:px-5 3xl:px-8 4xl:px-12 pt-2.5 sm:pt-3.5 4xl:pt-6 pb-2.5 sm:pb-3.5 4xl:pb-5">
+    <!-- Edge-to-Edge Preview & Program Monitors -->
+    <section class="grid grid-cols-2 gap-2.5 sm:gap-4 3xl:gap-6 4xl:gap-8">
+      <!-- PREVIEW MONITOR (LEFT) -->
+      <div class="snap-frame monitor-pvw relative w-full aspect-video rounded-xl 4xl:rounded-2xl overflow-hidden bg-[#090b0e]">
+        <div id="preview-thumb" class="w-full h-full"></div>
+
+        <!-- Floating Top-Right: Video Timer -->
+        <span id="preview-timer" class="hidden glass-pill absolute top-2 right-2 4xl:top-4 4xl:right-4 z-20 inline-flex items-center px-2 4xl:px-3.5 py-0.5 4xl:py-1.5 rounded-full fs-xs font-mono font-semibold text-white/95 tabular-nums"></span>
+
+        <!-- Floating Bottom Scrim: Single-line Title + optional Slide Chip -->
+        <div class="monitor-scrim absolute inset-x-0 bottom-0 z-20 px-2.5 sm:px-3.5 4xl:px-6 pt-8 pb-2 sm:pb-2.5 4xl:pb-4 flex items-end justify-between gap-2">
+          <p id="preview-title" class="fs-sm sm:fs-base font-semibold text-white truncate drop-shadow-sm min-w-0">–</p>
+          <span id="preview-chip" class="hidden glass-pill px-2 4xl:px-3 py-0.5 rounded-md fs-xs font-mono font-medium text-white/90 shrink-0 tabular-nums"></span>
         </div>
       </div>
-      <!-- Program (right) -->
-      <div class="panel-card bg-[#181c24] border border-[#262c36] p-2 sm:p-3 3xl:p-4 4xl:p-6 flex flex-col min-w-0">
-        <div class="relative w-full aspect-video rounded-lg 4xl:rounded-2xl overflow-hidden bg-[#0f1115]">
-          <div id="program-thumb" class="w-full h-full"></div>
-          <div id="fade-overlay" class="fade-overlay"></div>
-        </div>
-        <div class="mt-2 4xl:mt-4 px-0.5 flex flex-col flex-1 min-w-0">
-          <p class="fs-xs font-semibold text-[#ff6b5b] uppercase tracking-wide leading-tight truncate">Program (on air)</p>
-          <p id="program-title" class="fs-base font-bold text-white truncate mt-0.5">–</p>
-          <div class="mt-1 min-h-[20px] 4xl:min-h-[36px] flex items-center">
-            <span id="program-timer" class="hidden inline-flex items-center px-1.5 4xl:px-3 py-0.5 4xl:py-1 rounded-md border border-transparent fs-xs font-medium text-[#9ca3af] tabular-nums leading-tight truncate max-w-full"></span>
-          </div>
+
+      <!-- PROGRAM MONITOR (RIGHT) -->
+      <div class="snap-frame monitor-pgm relative w-full aspect-video rounded-xl 4xl:rounded-2xl overflow-hidden bg-[#090b0e]">
+        <div id="program-thumb" class="w-full h-full"></div>
+
+        <!-- Floating Top-Right: Video Timer -->
+        <span id="program-timer" class="hidden glass-pill absolute top-2 right-2 4xl:top-4 4xl:right-4 z-20 inline-flex items-center px-2 4xl:px-3.5 py-0.5 4xl:py-1.5 rounded-full fs-xs font-mono font-semibold text-white/95 tabular-nums"></span>
+
+        <!-- Floating Bottom Scrim: Single-line Title + optional Slide Chip -->
+        <div class="monitor-scrim absolute inset-x-0 bottom-0 z-20 px-2.5 sm:px-3.5 4xl:px-6 pt-8 pb-2 sm:pb-2.5 4xl:pb-4 flex items-end justify-between gap-2">
+          <p id="program-title" class="fs-sm sm:fs-base font-semibold text-white truncate drop-shadow-sm min-w-0">–</p>
+          <span id="program-chip" class="hidden glass-pill px-2 4xl:px-3 py-0.5 rounded-md fs-xs font-mono font-medium text-white/90 shrink-0 tabular-nums"></span>
         </div>
       </div>
     </section>
 
-    <!-- Transitions & Search -->
-    <section class="mt-3 sm:mt-4 4xl:mt-7 flex flex-col md:flex-row gap-2.5 sm:gap-3.5 4xl:gap-6 md:items-center">
-      <div class="grid grid-cols-2 gap-2.5 sm:gap-3 4xl:gap-5 md:w-[320px] lg:w-[380px] 3xl:w-[480px] 4xl:w-[680px] shrink-0">
-        <button id="btn-cut" type="button" class="panel-card w-full py-3 3xl:py-3.5 4xl:py-5 bg-[#ff6b5b] hover:bg-[#ff7f70] active:scale-[0.98] text-[#0f1115] font-bold fs-md transition cursor-pointer">Cut</button>
-        <button id="btn-fade" type="button" class="panel-card w-full py-3 3xl:py-3.5 4xl:py-5 bg-[#181c24] hover:bg-[#202530] active:scale-[0.98] border border-[#262c36] text-white font-bold fs-md transition cursor-pointer">Fade</button>
+    <!-- Integrated Transition & Toolbar Strip -->
+    <section class="mt-2.5 sm:mt-3.5 4xl:mt-5 flex flex-col md:flex-row items-stretch md:items-center gap-2 sm:gap-3 4xl:gap-5">
+      <!-- CUT & FADE Tactile Buttons -->
+      <div class="grid grid-cols-2 gap-2 sm:gap-2.5 4xl:gap-4 md:w-[280px] lg:w-[320px] 3xl:w-[440px] 4xl:w-[620px] shrink-0">
+        <button id="btn-cut" type="button"
+          class="panel-card w-full py-2.5 sm:py-3 4xl:py-4 bg-[#ff6b5b] hover:bg-[#ff7d6e] active:scale-[0.97] text-[#0c0e12] font-bold tracking-wider uppercase fs-sm sm:fs-md transition shadow-[0_2px_12px_rgba(255,107,91,0.28)] cursor-pointer">
+          Cut
+        </button>
+        <button id="btn-fade" type="button"
+          class="panel-card w-full py-2.5 sm:py-3 4xl:py-4 bg-[#14171f] hover:bg-[#1e232f] active:scale-[0.97] border border-white/10 text-white font-bold tracking-wider uppercase fs-sm sm:fs-md transition cursor-pointer">
+          Fade
+        </button>
       </div>
-      <div class="flex-1 min-w-0">
-        <input id="search-input" type="text" placeholder="Search inputs by name or number" autocomplete="off"
-          class="panel-card w-full bg-[#181c24] border border-[#262c36] focus:border-[#60a5fa] focus:outline-none px-3.5 4xl:px-6 py-3 3xl:py-3.5 4xl:py-5 fs-base text-white placeholder-[#7d8590] transition" />
+
+      <!-- Search Input with Icon + Segmented Grid/List Toggle -->
+      <div class="flex items-center gap-2 4xl:gap-4 flex-1 min-w-0">
+        <div class="relative flex-1 min-w-0">
+          <svg class="pointer-events-none absolute left-3 4xl:left-5 top-1/2 -translate-y-1/2 w-4 h-4 4xl:w-6 4xl:h-6 text-[#6b7280]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="20" y1="20" x2="16.2" y2="16.2" />
+          </svg>
+          <input id="search-input" type="text" placeholder="Search inputs by name, type, or #…" autocomplete="off"
+            class="panel-card w-full bg-[#14171f] border border-white/10 focus:border-[#60a5fa] focus:outline-none pl-9 4xl:pl-14 pr-3.5 4xl:pr-6 py-2.5 sm:py-3 4xl:py-4 fs-sm sm:fs-base text-white placeholder-[#6b7280] transition" />
+        </div>
+
+        <div class="inline-flex rounded-xl 4xl:rounded-2xl bg-[#14171f] border border-white/10 p-1 4xl:p-1.5 shrink-0" role="group" aria-label="Inputs view mode">
+          <button id="btn-view-grid" type="button" aria-pressed="true" title="Grid view"
+            class="view-btn px-2.5 sm:px-3 4xl:px-5 py-1.5 sm:py-2 4xl:py-3 rounded-lg 4xl:rounded-xl border border-transparent text-[#8b949e] hover:text-white fs-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-4 h-4 4xl:w-6 4xl:h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+            <span class="hidden sm:inline">Grid</span>
+          </button>
+          <button id="btn-view-list" type="button" aria-pressed="false" title="List view"
+            class="view-btn px-2.5 sm:px-3 4xl:px-5 py-1.5 sm:py-2 4xl:py-3 rounded-lg 4xl:rounded-xl border border-transparent text-[#8b949e] hover:text-white fs-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-4 h-4 4xl:w-6 4xl:h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="2.6" rx="1.3" /><rect x="3" y="10.7" width="18" height="2.6" rx="1.3" /><rect x="3" y="16.4" width="18" height="2.6" rx="1.3" />
+            </svg>
+            <span class="hidden sm:inline">List</span>
+          </button>
+        </div>
       </div>
     </section>
+  </div>
 
-    <!-- Responsive inputs grid (scales up to 8K) -->
-    <section id="inputs-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 3xl:grid-cols-8 4xl:grid-cols-10 5xl:grid-cols-12 gap-2.5 sm:gap-3 3xl:gap-4 4xl:gap-6 mt-3.5 sm:mt-4 4xl:mt-7"></section>
-    <div id="empty-state" class="hidden text-center py-10 text-[#7d8590] fs-base">No inputs match your search.</div>
+  <!-- SCROLLABLE INPUTS AREA -->
+  <main id="main-content" class="inputs-scroll px-3 sm:px-5 3xl:px-8 4xl:px-12 pt-3 sm:pt-4 4xl:pt-6 pb-6">
+    <div class="flex items-center justify-between mb-2.5 4xl:mb-4">
+      <h2 class="fs-xs font-semibold uppercase tracking-wider text-[#6b7280]">Inputs</h2>
+      <span id="inputs-count" class="fs-xs font-mono text-[#6b7280] tabular-nums"></span>
+    </div>
+    <section id="inputs-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 3xl:grid-cols-8 4xl:grid-cols-10 5xl:grid-cols-12 gap-2.5 sm:gap-3 3xl:gap-4 4xl:gap-6"></section>
+    <div id="empty-state" class="hidden text-center py-12 text-[#6b7280] fs-base">No inputs match your search.</div>
   </main>
 
-  <!-- Media / Slide dock (PowerPoint slides + Video scrub) -->
-  <section id="ppt-dock" class="hidden fixed left-1/2 -translate-x-1/2 w-full max-w-[var(--shell-max)] bg-[#141820]/98 backdrop-blur-md border-t border-[#262c36] px-3 sm:px-5 3xl:px-8 4xl:px-12 py-2.5 4xl:py-4 z-30 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
+  <!-- Fixed Bottom Media / Slide Dock (PowerPoint slides + Video scrub/play) -->
+  <section id="ppt-dock" class="hidden fixed left-1/2 -translate-x-1/2 w-full max-w-[var(--shell-max)] bg-[#101319]/96 backdrop-blur-md border-t border-white/[0.08] px-3 sm:px-5 3xl:px-8 4xl:px-12 pt-2.5 4xl:pt-4 safe-footer z-30 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
     <div id="ppt-grid" class="grid grid-cols-1 gap-2 sm:gap-3 4xl:gap-5">
-      <div id="preview-ppt-row" class="hidden panel-card bg-[#181c24] border border-[#262c36] px-2.5 sm:px-3 4xl:px-5 py-2 4xl:py-3.5">
+      <!-- Staged Preview Media / PPT -->
+      <div id="preview-ppt-row" class="hidden panel-card bg-[#14171f] border border-white/[0.08] px-2.5 sm:px-3 4xl:px-5 py-2 4xl:py-3.5">
         <div class="flex items-center justify-between mb-1.5 4xl:mb-2.5 gap-2">
           <span id="preview-slide-label" class="fs-xs font-bold tracking-wide text-[#22c55e] uppercase tabular-nums truncate"></span>
           <div class="flex items-center gap-2 shrink-0">
-            <button type="button" id="preview-play-btn" class="hidden inline-flex items-center px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#202530] border border-[#2f3644] text-[#d1d5db] active:scale-95 transition cursor-pointer">Play</button>
-            <span class="fs-xs font-medium text-[#9ca3af]">Staged</span>
+            <button type="button" id="preview-play-btn" class="hidden inline-flex items-center px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#1e232f] border border-white/10 text-[#d1d5db] active:scale-95 transition cursor-pointer">Play</button>
+            <span class="fs-xs font-medium text-[#8b949e]">Staged</span>
           </div>
         </div>
         <div class="flex items-center gap-2 4xl:gap-4">
-          <button type="button" id="preview-prev-btn" class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] active:scale-95 border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Previous">‹</button>
+          <button type="button" id="preview-prev-btn" class="step-btn rounded-lg 4xl:rounded-xl bg-[#1e232f] hover:bg-[#262d3c] active:scale-95 border border-white/10 text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Previous">‹</button>
           <input type="range" id="preview-slide-slider" class="ppt-slider" min="1" max="2" value="1" aria-label="Preview media slider" />
-          <button type="button" id="preview-next-btn" class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] active:scale-95 border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Next">›</button>
+          <button type="button" id="preview-next-btn" class="step-btn rounded-lg 4xl:rounded-xl bg-[#1e232f] hover:bg-[#262d3c] active:scale-95 border border-white/10 text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Next">›</button>
         </div>
       </div>
-      <div id="program-ppt-row" class="hidden panel-card bg-[#181c24] border border-[#262c36] px-2.5 sm:px-3 4xl:px-5 py-2 4xl:py-3.5">
+      <!-- Live Program Media / PPT -->
+      <div id="program-ppt-row" class="hidden panel-card bg-[#14171f] border border-white/[0.08] px-2.5 sm:px-3 4xl:px-5 py-2 4xl:py-3.5">
         <div class="flex items-center justify-between mb-1.5 4xl:mb-2.5 gap-2">
           <span id="program-slide-label" class="fs-xs font-bold tracking-wide text-[#ff6b5b] uppercase tabular-nums truncate"></span>
           <div class="flex items-center gap-2 shrink-0">
-            <button type="button" id="program-play-btn" disabled class="hidden inline-flex items-center px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#202530] disabled:opacity-35 disabled:cursor-not-allowed border border-[#2f3644] text-[#d1d5db] active:scale-95 transition cursor-pointer">Play</button>
-            <button type="button" id="program-lock-btn" class="inline-flex items-center gap-1 px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#202530] border border-[#2f3644] text-[#d1d5db] active:scale-95 transition cursor-pointer shrink-0" aria-pressed="true">
+            <button type="button" id="program-play-btn" disabled class="hidden inline-flex items-center px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#1e232f] disabled:opacity-35 disabled:cursor-not-allowed border border-white/10 text-[#d1d5db] active:scale-95 transition cursor-pointer">Play</button>
+            <button type="button" id="program-lock-btn" class="inline-flex items-center gap-1 px-2.5 4xl:px-4 py-1 4xl:py-1.5 rounded-full fs-xs font-semibold bg-[#1e232f] border border-white/10 text-[#d1d5db] active:scale-95 transition cursor-pointer shrink-0" aria-pressed="true">
               <span id="program-lock-text">Locked</span>
             </button>
           </div>
         </div>
         <div class="flex items-center gap-2 4xl:gap-4">
-          <button type="button" id="program-prev-btn" disabled class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] disabled:opacity-35 disabled:cursor-not-allowed border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Previous live">‹</button>
+          <button type="button" id="program-prev-btn" disabled class="step-btn rounded-lg 4xl:rounded-xl bg-[#1e232f] disabled:opacity-35 disabled:cursor-not-allowed border border-white/10 text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Previous live">‹</button>
           <input type="range" id="program-slide-slider" class="ppt-slider" min="1" max="2" value="1" disabled aria-label="Program media slider" />
-          <button type="button" id="program-next-btn" disabled class="step-btn rounded-lg 4xl:rounded-xl bg-[#202530] disabled:opacity-35 disabled:cursor-not-allowed border border-[#2f3644] text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Next live">›</button>
+          <button type="button" id="program-next-btn" disabled class="step-btn rounded-lg 4xl:rounded-xl bg-[#1e232f] disabled:opacity-35 disabled:cursor-not-allowed border border-white/10 text-white flex items-center justify-center shrink-0 cursor-pointer" aria-label="Next live">›</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Master volume -->
-  <footer id="master-footer" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[var(--shell-max)] bg-[#0f1115]/95 backdrop-blur-md border-t border-[#262c36] px-3.5 sm:px-5 3xl:px-8 4xl:px-12 pt-3 4xl:pt-5 safe-footer z-40">
-    <div class="flex items-center gap-2.5 sm:gap-4 4xl:gap-6 max-w-3xl 3xl:max-w-5xl 4xl:max-w-7xl mx-auto">
-      <span class="fs-sm font-bold text-white whitespace-nowrap shrink-0">
-        <span class="hidden sm:inline">Master </span>Volume
+  <!-- On-Demand Bottom Master Volume Tray (0px when closed, never covers Preview/Program) -->
+  <section id="vol-popover" role="dialog" aria-label="Master Volume"
+    class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[var(--shell-max)] bg-[#161b26]/98 backdrop-blur-md border-t border-white/15 px-3.5 sm:px-5 3xl:px-8 4xl:px-12 pt-3 sm:pt-3.5 4xl:pt-6 safe-footer z-40 shadow-[0_-14px_40px_rgba(0,0,0,0.75)]">
+    <div class="flex items-center gap-3 sm:gap-4 4xl:gap-6 max-w-3xl 3xl:max-w-5xl 4xl:max-w-7xl mx-auto">
+      <span class="fs-xs sm:fs-sm font-semibold text-[#d1d5db] whitespace-nowrap shrink-0">
+        <span class="hidden sm:inline">Master </span>Vol
       </span>
-      <div class="flex-1 flex items-center min-w-0">
+      <div class="flex-1 flex items-center min-w-0 py-1.5">
         <input id="volume-slider" type="range" min="0" max="100" value="100" class="volume-slider" aria-label="Master volume" />
       </div>
       <span id="volume-value" class="vol-readout fs-md font-bold text-white text-right tabular-nums shrink-0">100</span>
-      <button id="btn-mute" type="button" class="px-3 4xl:px-6 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl bg-[#181c24] border border-[#262c36] fs-sm font-semibold text-white active:scale-95 transition cursor-pointer shrink-0">Mute</button>
+      <button id="btn-mute" type="button" class="px-3 4xl:px-5 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl bg-[#1f2634] border border-white/15 fs-xs sm:fs-sm font-semibold text-white active:scale-95 transition cursor-pointer shrink-0">Mute</button>
+      <button id="btn-vol-close" type="button" aria-label="Close volume tray"
+        class="w-7 h-7 sm:w-8 sm:h-8 4xl:w-12 4xl:h-12 rounded-lg hover:bg-white/10 text-[#9ca3af] hover:text-white flex items-center justify-center fs-md leading-none active:scale-95 transition cursor-pointer shrink-0">×</button>
     </div>
-  </footer>
+  </section>
 </div>
 
 <!-- Scripts Modal (minimalist, managed in scripts/*.ps1) -->
 <div id="scripts-modal" role="dialog" aria-modal="true" aria-labelledby="scripts-modal-title"
   class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 4xl:p-8">
-  <div class="w-full max-w-md 3xl:max-w-xl 4xl:max-w-3xl max-h-[80dvh] panel-card bg-[#141820] border border-[#262c36] shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden">
-    <!-- Single Compact Header + Actions -->
-    <div class="flex items-center justify-between gap-2 px-3.5 4xl:px-6 py-2.5 4xl:py-4 border-b border-[#262c36]">
+  <div class="w-full max-w-md 3xl:max-w-xl 4xl:max-w-3xl max-h-[80dvh] panel-card bg-[#14171f] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between gap-2 px-3.5 4xl:px-6 py-2.5 4xl:py-4 border-b border-white/[0.08]">
       <div class="flex items-center gap-2 min-w-0">
         <h2 id="scripts-modal-title" class="fs-base font-bold text-white truncate">Scripts</h2>
         <span id="scripts-summary" class="fs-xs font-semibold text-[#9ca3af] tabular-nums shrink-0">0</span>
       </div>
       <div class="flex items-center gap-1.5 4xl:gap-2.5 shrink-0">
-        <button id="btn-scripts-all-on" type="button" class="px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md bg-[#181c24] hover:bg-[#162b20] disabled:opacity-35 disabled:cursor-not-allowed border border-[#262c36] text-[#86efac] fs-xs font-semibold active:scale-95 transition cursor-pointer">All On</button>
-        <button id="btn-scripts-stop-all" type="button" class="px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md bg-[#ff6b5b]/15 hover:bg-[#ff6b5b] disabled:opacity-35 border border-[#ff6b5b]/45 text-[#ff6b5b] hover:text-[#0f1115] fs-xs font-bold active:scale-95 transition cursor-pointer">Stop All</button>
+        <button id="btn-scripts-all-on" type="button" class="px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md bg-[#1b202b] hover:bg-[#162b20] disabled:opacity-35 disabled:cursor-not-allowed border border-white/10 text-[#86efac] fs-xs font-semibold active:scale-95 transition cursor-pointer">All On</button>
+        <button id="btn-scripts-stop-all" type="button" class="px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md bg-[#ff6b5b]/15 hover:bg-[#ff6b5b] disabled:opacity-35 border border-[#ff6b5b]/45 text-[#ff6b5b] hover:text-[#0c0e12] fs-xs font-bold active:scale-95 transition cursor-pointer">Stop All</button>
         <button id="btn-scripts-close" type="button" aria-label="Close"
-          class="w-7 h-7 4xl:w-12 4xl:h-12 rounded-md hover:bg-[#202530] text-[#9ca3af] hover:text-white flex items-center justify-center fs-md leading-none active:scale-95 transition cursor-pointer">×</button>
+          class="w-7 h-7 4xl:w-12 4xl:h-12 rounded-md hover:bg-[#1e2430] text-[#9ca3af] hover:text-white flex items-center justify-center fs-md leading-none active:scale-95 transition cursor-pointer">×</button>
       </div>
     </div>
 
-    <!-- Transient Status / Error -->
-    <div id="scripts-msg" class="hidden px-3.5 4xl:px-6 py-1.5 4xl:py-2.5 border-b border-[#262c36] fs-xs font-medium"></div>
+    <div id="scripts-msg" class="hidden px-3.5 4xl:px-6 py-1.5 4xl:py-2.5 border-b border-white/[0.08] fs-xs font-medium"></div>
 
-    <!-- Compact List -->
     <div class="flex-1 overflow-y-auto">
-      <div id="scripts-list" class="divide-y divide-[#1f2530]"></div>
+      <div id="scripts-list" class="divide-y divide-white/[0.06]"></div>
       <p id="scripts-empty" class="hidden text-center py-6 px-4 text-[#7d8590] fs-xs">No scripts in <code class="text-[#d1d5db]">scripts/</code></p>
     </div>
   </div>
@@ -245,12 +519,19 @@ const CFG = {
 /* ================= STATE ================= */
 let inputs = [];          // built from vMix XML
 let programId = null, previewId = null;
-let master = { volume: 100, serverVolume: 100, muted: false };
-let connected = false, isFading = false, isProgramPptLocked = true;
-let searchQuery = '', gridSig = '', volHold = 0, muteHold = 0, lastSend = 0, cmdSeq = 0;
+let master = { volume: 100, muted: false };
+let isFading = false, isProgramPptLocked = true;
+let searchQuery = '', inputsSig = '', volHold = 0, muteHold = 0, lastSend = 0, cmdSeq = 0;
+let viewMode = 'grid';
+try {
+  if (localStorage.getItem('vmix_view_mode') === 'list') viewMode = 'list';
+} catch (_) {}
+
 const deckHold = { preview: 0, program: 0 };
 const lastSeekSend = { preview: 0, program: 0 };
 const thumbSig = { preview: '', program: '' };
+const inputSnaps = {};
+const inputSnapLoading = {};
 
 let localScripts = [];
 let scriptsModalOpen = false, scriptsApiOnline = true, scriptsBusy = false;
@@ -259,17 +540,21 @@ const scriptLogsCache = {};
 
 const $ = (id) => document.getElementById(id);
 const el = {
-  header: $('app-header'),
-  main: $('main-content'), pThumb: $('preview-thumb'), pTitle: $('preview-title'), pTimer: $('preview-timer'),
-  gThumb: $('program-thumb'), gTitle: $('program-title'), gTimer: $('program-timer'), fade: $('fade-overlay'),
+  main: $('main-content'),
+  pThumb: $('preview-thumb'), pTitle: $('preview-title'), pTimer: $('preview-timer'), pChip: $('preview-chip'),
+  gThumb: $('program-thumb'), gTitle: $('program-title'), gTimer: $('program-timer'), gChip: $('program-chip'),
   dock: $('ppt-dock'), pptGrid: $('ppt-grid'), pRow: $('preview-ppt-row'), gRow: $('program-ppt-row'),
   pPrev: $('preview-prev-btn'), pNext: $('preview-next-btn'), pSl: $('preview-slide-slider'), pLbl: $('preview-slide-label'), pPlay: $('preview-play-btn'),
   gPrev: $('program-prev-btn'), gNext: $('program-next-btn'), gSl: $('program-slide-slider'), gLbl: $('program-slide-label'), gPlay: $('program-play-btn'),
   lock: $('program-lock-btn'), lockTxt: $('program-lock-text'),
-  cut: $('btn-cut'), fadeBtn: $('btn-fade'), search: $('search-input'), grid: $('inputs-grid'), empty: $('empty-state'),
-  vol: $('volume-slider'), volVal: $('volume-value'), mute: $('btn-mute'), footer: $('master-footer'),
+  cut: $('btn-cut'), fadeBtn: $('btn-fade'), search: $('search-input'),
+  viewGrid: $('btn-view-grid'), viewList: $('btn-view-list'),
+  container: $('inputs-container'), count: $('inputs-count'), empty: $('empty-state'),
+  vol: $('volume-slider'), volVal: $('volume-value'), mute: $('btn-mute'),
+  volOpenBtn: $('btn-vol-open'), volCloseBtn: $('btn-vol-close'), volPopover: $('vol-popover'), volHeaderVal: $('vol-header-val'),
+  volIconOn: $('vol-icon-on'), volIconMuted: $('vol-icon-muted'),
   dot: $('conn-dot'), connTxt: $('conn-text'),
-  scriptsOpenBtn: $('btn-scripts-open'), scriptsHeaderDot: $('scripts-header-dot'), scriptsHeaderBadge: $('scripts-header-badge'),
+  scriptsOpenBtn: $('btn-scripts-open'),
   scriptsModal: $('scripts-modal'), scriptsCloseBtn: $('btn-scripts-close'), scriptsSummary: $('scripts-summary'),
   scriptsList: $('scripts-list'), scriptsEmpty: $('scripts-empty'), scriptsMsg: $('scripts-msg'),
   scriptsAllOn: $('btn-scripts-all-on'), scriptsStopAll: $('btn-scripts-stop-all')
@@ -277,7 +562,11 @@ const el = {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const byId = (id) => inputs.find((i) => i.id === id) || null;
-const fmt = (sec) => { const s = Math.max(0, Math.floor(sec || 0)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const fmt = (sec) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+};
+const typeLabel = (t) => ({ V: 'VIDEO', P: 'PPT', C: 'CAM', T: 'TITLE', I: 'IMG' }[t] || 'INPUT');
 
 /* ================= vMix API ================= */
 async function send(fn, params = {}) {
@@ -286,8 +575,9 @@ async function send(fn, params = {}) {
   try {
     const r = await fetch(CFG.api + '?' + qs.toString(), { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
+  } catch (e) {
+    setConn(false);
   }
-  catch (e) { setConn(false); }
   setTimeout(poll, 150);
 }
 
@@ -338,7 +628,6 @@ function parseState(xmlText) {
     const amp = parseFloat(m.getAttribute('volume'));
     if (!Number.isNaN(amp)) {
       const uiVol = Math.round(Math.pow(Math.max(0, Math.min(100, amp)) / 100, 0.25) * 100);
-      master.serverVolume = uiVol;
       if (Date.now() >= volHold) master.volume = uiVol;
     }
     if (Date.now() >= muteHold) {
@@ -362,24 +651,38 @@ async function poll() {
     if (prevProgram !== programId) isProgramPptLocked = true;
     setConn(true);
     render();
-  } catch (e) { setConn(false); }
-  finally { polling = false; }
+  } catch (e) {
+    setConn(false);
+  } finally {
+    polling = false;
+  }
 }
 
 function setConn(ok) {
-  connected = ok;
-  el.dot.className = 'conn-dot rounded-full ' + (ok ? 'bg-[#22c55e] shadow-[0_0_8px_#22c55e]' : 'bg-[#ff5c5c]');
+  el.dot.className = 'conn-dot rounded-full shrink-0 ' + (ok ? 'bg-[#22c55e] shadow-[0_0_8px_#22c55e]' : 'bg-[#ff5c5c]');
+  el.dot.title = ok ? 'Connected to vMix' : 'No connection';
   el.connTxt.textContent = ok ? 'Connected' : 'No connection';
 }
 
 /* ================= THUMBNAILS ================= */
 function buildThumb(item) {
   if (!item) return '';
-  if (item.type === 'V') return `<div class="w-full h-full bg-gradient-to-br from-[#233a57] via-[#1b2c43] to-[#111c2d] flex items-center justify-center relative"><div class="w-10 h-10 4xl:w-20 4xl:h-20 rounded-full bg-white/10 border border-white/25 flex items-center justify-center"><svg class="w-4 h-4 4xl:w-9 4xl:h-9 text-white ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><span class="absolute bottom-1.5 right-2 fs-xs font-semibold tracking-wider text-white/60 uppercase">Video</span></div>`;
-  if (item.type === 'P') { const t = (item.slideTitles && item.slideTitles[item.slide - 1]) || ('Slide ' + item.slide); return `<div class="w-full h-full bg-gradient-to-br from-[#3b2919] via-[#281c14] to-[#161110] p-2.5 4xl:p-5 flex flex-col justify-between"><div class="flex items-center justify-between"><span class="fs-xs font-bold uppercase tracking-wider text-[#fb923c]">Slide ${item.slide} / ${item.totalSlides}</span><span class="w-2 h-2 4xl:w-4 4xl:h-4 rounded-full bg-[#fb923c]"></span></div><p class="fs-sm font-semibold text-white leading-tight line-clamp-2">${esc(t)}</p><div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-[#fb923c]" style="width:${(item.slide / item.totalSlides) * 100}%"></div></div></div>`; }
-  if (item.type === 'C') return `<div class="w-full h-full bg-gradient-to-br from-[#1f3b32] via-[#152822] to-[#0f1714] flex items-center justify-center relative"><svg class="w-7 h-7 4xl:w-16 4xl:h-16 text-[#6ee7b7]/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span class="absolute bottom-1.5 right-2 fs-xs font-semibold tracking-wider text-[#6ee7b7]/70 uppercase">Camera</span></div>`;
-  if (item.type === 'T') return `<div class="w-full h-full bg-gradient-to-br from-[#2e2644] via-[#1f1a2e] to-[#12101a] p-2 4xl:p-4 flex flex-col justify-end"><div class="bg-black/55 border-l-2 4xl:border-l-4 border-[#a78bfa] px-2 4xl:px-4 py-1 4xl:py-2 rounded-r"><p class="fs-xs font-bold text-white truncate">${esc(item.name)}</p></div></div>`;
-  return `<div class="w-full h-full bg-gradient-to-br from-[#2a3140] via-[#1c212c] to-[#12151c] flex items-center justify-center relative"><svg class="w-7 h-7 4xl:w-16 4xl:h-16 text-[#93c5fd]/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span class="absolute bottom-1.5 right-2 fs-xs font-semibold tracking-wider text-white/50 uppercase">Image</span></div>`;
+  if (item.type === 'V') {
+    const pct = item.duration > 0 ? Math.min(100, (item.currentTime / item.duration) * 100) : 0;
+    return `<div class="w-full h-full bg-gradient-to-br from-[#132238] via-[#1a2c4b] to-[#0a101b] flex items-center justify-center relative"><div class="w-10 h-10 4xl:w-20 4xl:h-20 rounded-full bg-black/40 border border-white/30 flex items-center justify-center"><svg class="w-4 h-4 4xl:w-9 4xl:h-9 text-white ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><div class="absolute inset-x-0 bottom-0 h-1 bg-white/10"><div class="h-full bg-[#60a5fa]" style="width:${pct}%"></div></div></div>`;
+  }
+  if (item.type === 'P') {
+    const t = (item.slideTitles && item.slideTitles[item.slide - 1]) || ('Slide ' + item.slide);
+    const pct = item.totalSlides ? (item.slide / item.totalSlides) * 100 : 100;
+    return `<div class="w-full h-full bg-gradient-to-br from-[#352418] via-[#241913] to-[#120e0c] p-2.5 4xl:p-5 flex flex-col justify-between relative"><div class="flex items-center justify-end"><span class="w-2 h-2 4xl:w-4 4xl:h-4 rounded-full bg-[#fb923c]"></span></div><p class="fs-xs sm:fs-sm font-semibold text-white/95 leading-tight line-clamp-2">${esc(t)}</p><div class="w-full h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-[#fb923c]" style="width:${pct}%"></div></div></div>`;
+  }
+  if (item.type === 'C') {
+    return `<div class="w-full h-full bg-gradient-to-br from-[#0f1f1b] via-[#142b26] to-[#09110f] flex items-center justify-center relative"><svg class="w-7 h-7 4xl:w-16 4xl:h-16 text-[#6ee7b7]/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>`;
+  }
+  if (item.type === 'T') {
+    return `<div class="w-full h-full bg-gradient-to-br from-[#231d36] via-[#191526] to-[#100d17] p-2 4xl:p-4 flex flex-col justify-end"><div class="bg-black/60 border-l-2 4xl:border-l-4 border-[#a78bfa] px-2 4xl:px-4 py-1 4xl:py-2 rounded-r"><p class="fs-xs font-bold text-white truncate">${esc(item.name)}</p></div></div>`;
+  }
+  return `<div class="w-full h-full bg-gradient-to-br from-[#182233] via-[#131a26] to-[#0b0f17] flex items-center justify-center relative"><svg class="w-7 h-7 4xl:w-16 4xl:h-16 text-[#93c5fd]/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>`;
 }
 
 const snapBusy = { preview: false, program: false };
@@ -391,10 +694,10 @@ function refreshSnap(which, node, item) {
   probe.onload = () => {
     snapBusy[which] = false;
     thumbSig[which] = '';
-    let img = node.querySelector('img.snap');
+    let img = node.querySelector('img.snap-media');
     if (!img) {
       img = document.createElement('img');
-      img.className = 'snap';
+      img.className = 'snap-media';
       img.alt = which;
       node.innerHTML = '';
       node.appendChild(img);
@@ -404,7 +707,7 @@ function refreshSnap(which, node, item) {
   probe.onerror = () => {
     snapBusy[which] = false;
     const sig = which + (item ? item.id + item.type + (item.slide || '') : '');
-    if (node.querySelector('img.snap') || thumbSig[which] !== sig) {
+    if (node.querySelector('img.snap-media') || thumbSig[which] !== sig) {
       thumbSig[which] = sig;
       node.innerHTML = buildThumb(item);
     }
@@ -418,6 +721,98 @@ function setThumb(which, node, item) {
   if (thumbSig[which] === sig) return;
   thumbSig[which] = sig;
   node.innerHTML = buildThumb(item);
+}
+
+function inputSnapUrl(key, ver) {
+  return `/snaps/inputs/${encodeURIComponent(key)}.jpg?v=${ver}`;
+}
+
+function mountInputThumb(slot, item) {
+  const key = item && item.key;
+  const ver = CFG.snapshots && key ? inputSnaps[key] : null;
+  if (!ver) {
+    slot.innerHTML = buildThumb(item);
+    return;
+  }
+  const img = document.createElement('img');
+  img.className = 'snap-media';
+  img.alt = item.name;
+  img.decoding = 'async';
+  img.onerror = () => { slot.innerHTML = buildThumb(item); };
+  img.src = inputSnapUrl(key, ver);
+  slot.innerHTML = '';
+  slot.appendChild(img);
+}
+
+function applyInputSnap(key, ver, url) {
+  inputSnaps[key] = ver;
+  const slots = el.container.querySelectorAll('.snap-slot');
+  slots.forEach((slot) => {
+    if (slot.dataset.snapKey !== key) return;
+    let img = slot.querySelector('img.snap-media');
+    if (img) {
+      img.src = url;
+    } else {
+      const item = inputs.find((i) => i.key === key) || null;
+      img = document.createElement('img');
+      img.className = 'snap-media';
+      img.alt = item ? item.name : '';
+      img.decoding = 'async';
+      img.onerror = () => { if (item) slot.innerHTML = buildThumb(item); };
+      img.src = url;
+      slot.innerHTML = '';
+      slot.appendChild(img);
+    }
+  });
+}
+
+let pollingManifest = false;
+async function pollInputManifest() {
+  if (!CFG.snapshots || pollingManifest) return;
+  pollingManifest = true;
+  try {
+    const r = await fetch(`/snaps/inputs/manifest.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) {
+      if (Object.keys(inputSnaps).length > 0) {
+        Object.keys(inputSnaps).forEach((k) => { delete inputSnaps[k]; });
+        el.container.querySelectorAll('.snap-slot').forEach((slot) => {
+          const item = inputs.find((i) => i.key === slot.dataset.snapKey);
+          if (item) slot.innerHTML = buildThumb(item);
+        });
+      }
+      return;
+    }
+    const data = await r.json();
+    if (!data || typeof data !== 'object') return;
+
+    Object.keys(inputSnaps).forEach((k) => {
+      if (!(k in data)) {
+        delete inputSnaps[k];
+        el.container.querySelectorAll('.snap-slot').forEach((slot) => {
+          if (slot.dataset.snapKey === k) {
+            const item = inputs.find((i) => i.key === k);
+            if (item) slot.innerHTML = buildThumb(item);
+          }
+        });
+      }
+    });
+
+    Object.entries(data).forEach(([key, ver]) => {
+      if (!ver || inputSnaps[key] === ver || inputSnapLoading[key]) return;
+      inputSnapLoading[key] = true;
+      const url = inputSnapUrl(key, ver);
+      const probe = new Image();
+      probe.onload = () => {
+        inputSnapLoading[key] = false;
+        applyInputSnap(key, ver, url);
+      };
+      probe.onerror = () => {
+        inputSnapLoading[key] = false;
+      };
+      probe.src = url;
+    });
+  } catch (e) { }
+  finally { pollingManifest = false; }
 }
 
 /* ================= RENDER ================= */
@@ -481,21 +876,37 @@ function renderDeckRow(which, item) {
 }
 
 function renderTimer(node, item, live) {
-  if (!item || item.type !== 'V' || !item.duration) { node.classList.add('hidden'); node.classList.remove('timer-warning', 'timer-ended'); return; }
-  const elapsed = Math.min(item.currentTime, item.duration), remaining = Math.max(0, item.duration - elapsed);
-  const base = fmt(elapsed) + ' / ' + fmt(item.duration);
+  if (!item || item.type !== 'V' || !item.duration) {
+    node.classList.add('hidden');
+    node.classList.remove('timer-warning', 'timer-ended');
+    return;
+  }
+  const elapsed = Math.min(item.currentTime, item.duration);
+  const remaining = Math.max(0, item.duration - elapsed);
   node.classList.remove('hidden', 'timer-warning', 'timer-ended');
-  if (live && remaining < 1 && item.currentTime > 0) { node.textContent = base + ' · ENDED'; node.classList.add('timer-ended'); }
-  else if (live && item.state === 'Running' && remaining <= 15) { node.textContent = base + ' · Ends in ' + Math.ceil(remaining) + 's'; node.classList.add('timer-warning'); }
-  else node.textContent = base;
+  if (live && remaining < 1 && item.currentTime > 0) {
+    node.textContent = 'ENDED';
+    node.classList.add('timer-ended');
+  } else if (live && item.state === 'Running' && remaining <= 15) {
+    node.textContent = `-${fmt(remaining)}`;
+    node.classList.add('timer-warning');
+  } else {
+    node.textContent = `${fmt(elapsed)} / ${fmt(item.duration)}`;
+  }
 }
 
 function syncDockOffsets() {
-  const footerH = el.footer ? el.footer.offsetHeight : 64;
   const dockH = el.dock.classList.contains('hidden') ? 0 : el.dock.offsetHeight;
-  document.documentElement.style.setProperty('--footer-h', `${footerH}px`);
-  document.documentElement.style.setProperty('--dock-h', `${dockH}px`);
-  el.main.style.paddingBottom = `${footerH + dockH + 28}px`;
+  el.main.style.paddingBottom = dockH > 0 ? `${dockH + 20}px` : 'calc(20px + env(safe-area-inset-bottom))';
+}
+
+function syncViewToggleUI() {
+  const isList = viewMode === 'list';
+  el.viewGrid.setAttribute('aria-pressed', String(!isList));
+  el.viewList.setAttribute('aria-pressed', String(isList));
+  el.container.className = isList
+    ? 'flex flex-col gap-2 4xl:gap-3.5'
+    : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 3xl:grid-cols-8 4xl:grid-cols-10 5xl:grid-cols-12 gap-2.5 sm:gap-3 3xl:gap-4 4xl:gap-6';
 }
 
 function render() {
@@ -503,6 +914,20 @@ function render() {
 
   el.pTitle.textContent = pv ? pv.name : '–';
   el.gTitle.textContent = pg ? pg.name : '–';
+
+  if (pv && pv.type === 'P') {
+    el.pChip.textContent = `Slide ${pv.slide} / ${pv.totalSlides}`;
+    el.pChip.classList.remove('hidden');
+  } else {
+    el.pChip.classList.add('hidden');
+  }
+  if (pg && pg.type === 'P') {
+    el.gChip.textContent = `Slide ${pg.slide} / ${pg.totalSlides}`;
+    el.gChip.classList.remove('hidden');
+  } else {
+    el.gChip.classList.add('hidden');
+  }
+
   setThumb('preview', el.pThumb, pv);
   setThumb('program', el.gThumb, pg);
   renderTimer(el.pTimer, pv, false);
@@ -516,31 +941,71 @@ function render() {
   if (pgDeck) updateLockUI();
 
   syncDockOffsets();
-  renderGrid();
+  renderInputs();
   renderVolume();
 }
 
-function renderGrid() {
+function renderInputs() {
+  syncViewToggleUI();
   const q = searchQuery.trim().toLowerCase();
-  const filtered = inputs.filter((i) => i.name.toLowerCase().includes(q) || ('input ' + i.id).includes(q) || String(i.id) === q);
-  const sig = q + '|' + programId + '|' + previewId + '|' + filtered.map((i) => i.id + i.name + (i.slide || '')).join(',');
-  if (sig === gridSig) return;
-  gridSig = sig;
-  el.grid.innerHTML = '';
+  const filtered = inputs.filter((i) =>
+    i.name.toLowerCase().includes(q) ||
+    typeLabel(i.type).toLowerCase().includes(q) ||
+    ('input ' + i.id).includes(q) ||
+    ('#' + i.id).includes(q) ||
+    String(i.id) === q
+  );
+
+  const sig = `${viewMode}|${q}|${programId}|${previewId}|` +
+    filtered.map((i) => `${i.id}_${i.name}_${i.slide || 0}_${Math.floor(i.duration || 0)}`).join(',');
+  if (sig === inputsSig) return;
+  inputsSig = sig;
+
+  el.count.textContent = `${filtered.length} ${filtered.length === 1 ? 'input' : 'inputs'}`;
+  el.container.innerHTML = '';
   el.empty.classList.toggle('hidden', filtered.length > 0);
+
+  const isList = viewMode === 'list';
   filtered.forEach((item) => {
     const isPg = item.id === programId, isPv = item.id === previewId;
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'panel-card text-left bg-[#181c24] hover:bg-[#202530] active:scale-[0.98] border border-[#262c36] p-2.5 sm:p-3 4xl:p-5 min-h-[82px] 4xl:min-h-[150px] flex flex-col justify-between transition cursor-pointer min-w-0';
-    const pgBadge = isPg ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#ff6b5b] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Program</span>' : '';
-    const pvBadge = isPv ? '<span class="px-2 4xl:px-3.5 py-0.5 4xl:py-1 rounded-full bg-[#22c55e] text-[#0f1115] fs-xs font-bold leading-none shrink-0">Preview</span>' : '';
-    const badge = (pgBadge || pvBadge) ? `<div class="flex items-center gap-1 shrink-0">${pgBadge}${pvBadge}</div>` : '';
-    const tc = item.type === 'P' ? 'bg-[#3b2c1d] text-[#fb923c]' : 'bg-[#262c36] text-[#d1d5db]';
-    const meta = item.type === 'P' ? `<span class="block fs-xs font-medium text-[#9ca3af] mt-1 tabular-nums">Slide ${item.slide} / ${item.totalSlides}</span>` : '';
-    card.innerHTML = `<div class="flex items-center justify-between gap-1.5 w-full"><div class="flex items-center gap-1.5 4xl:gap-2.5 min-w-0"><span class="inline-flex items-center justify-center w-5 h-5 4xl:w-9 4xl:h-9 rounded 4xl:rounded-lg ${tc} fs-xs font-bold shrink-0">${item.type}</span><span class="fs-xs font-medium text-[#8b949e] truncate">Input ${item.id}</span></div>${badge}</div><div class="mt-2 4xl:mt-3"><p class="fs-base font-bold text-white leading-snug break-words">${esc(item.name)}</p>${meta}</div>`;
-    card.addEventListener('click', () => { send('PreviewInput', { Input: item.key || item.id }); });
-    el.grid.appendChild(card);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+
+    const metaPill = item.type === 'P'
+      ? `${item.slide}/${item.totalSlides}`
+      : (item.type === 'V' && item.duration ? fmt(item.duration) : '');
+
+    if (isList) {
+      const accent = isPg ? 'list-accent-program border-[#ff6b5b]/50'
+                   : (isPv ? 'list-accent-preview border-[#22c55e]/50' : 'border-white/[0.07]');
+      const metaLine = [`#${item.id}`, typeLabel(item.type), metaPill].filter(Boolean).join(' · ');
+      btn.className = `group panel-card w-full text-left bg-[#14171f] hover:bg-[#1c212c] active:scale-[0.995] border ${accent} px-2.5 sm:px-3 4xl:px-5 py-1.5 sm:py-2 4xl:py-3 flex items-center gap-2.5 sm:gap-3 4xl:gap-4 transition cursor-pointer min-w-0`;
+      btn.innerHTML = `
+        <div class="snap-frame w-16 sm:w-20 4xl:w-32 aspect-video rounded-md 4xl:rounded-lg shrink-0"><div class="snap-slot w-full h-full" data-snap-key="${esc(item.key || '')}"></div></div>
+        <div class="flex-1 min-w-0 flex flex-col justify-center gap-0.5 4xl:gap-1">
+          <p class="fs-sm font-normal text-[#f3f4f6] group-hover:text-white truncate leading-snug" title="${esc(item.name)}">${esc(item.name)}</p>
+          <span class="fs-xs font-mono text-[#7d8590] tabular-nums truncate">${esc(metaLine)}</span>
+        </div>`;
+    } else {
+      const ringCls = isPg ? 'state-program border-[#ff6b5b]/70'
+                    : (isPv ? 'state-preview border-[#22c55e]/70' : 'border-white/[0.07]');
+      btn.className = `group panel-card text-left bg-[#14171f] hover:bg-[#1b202b] active:scale-[0.99] border ${ringCls} overflow-hidden flex flex-col transition cursor-pointer min-w-0`;
+      btn.innerHTML = `
+        <div class="snap-frame w-full aspect-video">
+          <div class="snap-slot w-full h-full" data-snap-key="${esc(item.key || '')}"></div>
+          <span class="glass-pill absolute top-1.5 left-1.5 4xl:top-3 4xl:left-3 px-1.5 4xl:px-2.5 py-0.5 rounded-md fs-xs font-mono font-semibold text-white/95 tabular-nums">#${item.id}</span>
+          ${metaPill ? `<span class="glass-pill absolute bottom-1.5 right-1.5 4xl:bottom-3 4xl:right-3 px-1.5 4xl:px-2.5 py-0.5 rounded-md fs-xs font-mono text-white/90 tabular-nums">${metaPill}</span>` : ''}
+        </div>
+        <div class="px-2.5 4xl:px-4 py-2 4xl:py-3 min-w-0 flex items-center justify-between gap-2">
+          <p class="fs-sm font-medium text-[#e5e7eb] group-hover:text-white truncate leading-snug">${esc(item.name)}</p>
+          <span class="fs-xs font-mono text-[#6b7280] shrink-0">${typeLabel(item.type)}</span>
+        </div>`;
+    }
+
+    const slot = btn.querySelector('.snap-slot');
+    if (slot) mountInputThumb(slot, item);
+    btn.addEventListener('click', () => { send('PreviewInput', { Input: item.key || item.id }); });
+    el.container.appendChild(btn);
   });
 }
 
@@ -548,13 +1013,33 @@ function renderVolume() {
   if (Date.now() >= volHold) el.vol.value = master.volume;
   paintVolume();
 }
+let volPopoverOpen = false;
 function paintVolume() {
   const v = +el.vol.value, m = master.muted, c = m ? '#6b7280' : '#60a5fa';
-  el.vol.style.background = `linear-gradient(to right,${c} 0%,${c} ${v}%,#262c36 ${v}%,#262c36 100%)`;
+  el.vol.style.background = `linear-gradient(to right,${c} 0%,${c} ${v}%,#374151 ${v}%,#374151 100%)`;
   el.volVal.textContent = v;
   el.vol.classList.toggle('muted', m);
   el.mute.textContent = m ? 'Muted' : 'Mute';
-  el.mute.className = 'px-3 4xl:px-6 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl border fs-sm font-semibold active:scale-95 transition cursor-pointer shrink-0 ' + (m ? 'bg-[#ff6b5b] border-[#ff6b5b] text-[#0f1115]' : 'bg-[#181c24] border-[#262c36] text-white');
+  el.mute.className = 'px-3 4xl:px-5 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl border fs-xs sm:fs-sm font-semibold active:scale-95 transition cursor-pointer shrink-0 ' +
+    (m ? 'bg-[#ff6b5b] border-[#ff6b5b] text-[#0c0e12]' : 'bg-[#1f2634] hover:bg-[#283142] border-white/15 text-white');
+
+  el.volIconOn.classList.toggle('hidden', m);
+  el.volIconMuted.classList.toggle('hidden', !m);
+  el.volHeaderVal.textContent = m ? 'Muted' : String(v);
+  el.volOpenBtn.className = 'inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full border fs-xs font-semibold active:scale-95 transition cursor-pointer ' + (
+    m
+      ? 'bg-[#ff6b5b]/15 hover:bg-[#ff6b5b]/25 border-[#ff6b5b]/50 text-[#ff877a]'
+      : volPopoverOpen
+        ? 'bg-[#172538] border-[#60a5fa]/60 text-[#93c5fd]'
+        : 'bg-[#14171f] hover:bg-[#1e2430] border-white/10 text-[#d1d5db]'
+  );
+}
+
+function setVolPopover(open) {
+  volPopoverOpen = !!open;
+  el.volPopover.classList.toggle('hidden', !volPopoverOpen);
+  el.volOpenBtn.setAttribute('aria-expanded', String(volPopoverOpen));
+  paintVolume();
 }
 function updateLockUI() {
   el.gSl.disabled = el.gPrev.disabled = el.gNext.disabled = el.gPlay.disabled = isProgramPptLocked;
@@ -566,16 +1051,46 @@ function updateLockUI() {
 /* ================= EVENTS ================= */
 if (typeof ResizeObserver !== 'undefined') {
   const ro = new ResizeObserver(syncDockOffsets);
-  if (el.footer) ro.observe(el.footer);
   if (el.dock) ro.observe(el.dock);
 }
 window.addEventListener('resize', syncDockOffsets);
+
 el.cut.addEventListener('click', () => send('Cut'));
 el.fadeBtn.addEventListener('click', () => {
   if (isFading) return;
-  isFading = true; send('Fade'); setTimeout(() => { isFading = false; }, 1000);
+  isFading = true;
+  send('Fade');
+  setTimeout(() => { isFading = false; }, 1000);
 });
-el.search.addEventListener('input', (e) => { searchQuery = e.target.value; gridSig = ''; renderGrid(); });
+el.search.addEventListener('input', (e) => {
+  searchQuery = e.target.value;
+  inputsSig = '';
+  renderInputs();
+});
+el.viewGrid.addEventListener('click', () => {
+  viewMode = 'grid';
+  try { localStorage.setItem('vmix_view_mode', 'grid'); } catch (_) {}
+  inputsSig = '';
+  renderInputs();
+});
+el.viewList.addEventListener('click', () => {
+  viewMode = 'list';
+  try { localStorage.setItem('vmix_view_mode', 'list'); } catch (_) {}
+  inputsSig = '';
+  renderInputs();
+});
+
+el.volOpenBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (scriptsModalOpen) closeScriptsModal();
+  setVolPopover(!volPopoverOpen);
+});
+el.volCloseBtn.addEventListener('click', () => setVolPopover(false));
+document.addEventListener('click', (e) => {
+  if (volPopoverOpen && !el.volPopover.contains(e.target) && !el.volOpenBtn.contains(e.target)) {
+    setVolPopover(false);
+  }
+});
 
 const holdVol = () => { volHold = Date.now() + 1500; };
 el.vol.addEventListener('pointerdown', holdVol);
@@ -679,10 +1194,10 @@ function fmtUptime(iso) {
 function showScriptsMsg(text, tone = 'info') {
   if (scriptsMsgTimer) clearTimeout(scriptsMsgTimer);
   el.scriptsMsg.textContent = text;
-  el.scriptsMsg.className = 'px-3.5 4xl:px-6 py-1.5 4xl:py-2.5 border-b border-[#262c36] fs-xs font-medium ' + (
+  el.scriptsMsg.className = 'px-3.5 4xl:px-6 py-1.5 4xl:py-2.5 border-b border-white/[0.08] fs-xs font-medium ' + (
     tone === 'error' ? 'bg-[#ff5c5c]/15 text-[#fca5a5]'
     : tone === 'success' ? 'bg-[#22c55e]/15 text-[#86efac]'
-    : 'bg-[#11141b] text-[#9ca3af]'
+    : 'bg-[#101319] text-[#9ca3af]'
   );
   scriptsMsgTimer = setTimeout(() => { el.scriptsMsg.classList.add('hidden'); }, 3500);
 }
@@ -703,27 +1218,21 @@ function renderScriptsUI() {
   const totalCount = localScripts.length;
   const activeCount = localScripts.filter((s) => !!s.running).length;
 
-  // Header compact pill button
+  // Header icon-only button
+  const baseBtn = 'inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 4xl:w-12 4xl:h-12 rounded-full border active:scale-95 transition cursor-pointer shrink-0 ';
   if (!scriptsApiOnline) {
-    el.scriptsOpenBtn.className = 'inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#181c24] hover:bg-[#202530] border border-[#262c36] text-[#9ca3af] fs-xs font-semibold active:scale-95 transition cursor-pointer';
-    el.scriptsHeaderDot.className = 'w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#ff5c5c] shrink-0';
-    el.scriptsHeaderBadge.className = 'px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#262c36] text-[#9ca3af] tabular-nums leading-none';
-    el.scriptsHeaderBadge.textContent = 'Off';
+    el.scriptsOpenBtn.className = baseBtn + 'bg-[#14171f] hover:bg-[#1e2430] border-white/10 text-[#ff6b5b]/80';
+    el.scriptsOpenBtn.title = 'Scripts (controller offline)';
   } else if (activeCount > 0) {
-    el.scriptsOpenBtn.className = 'inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#13241b] hover:bg-[#173024] border border-[#22c55e]/55 text-[#86efac] fs-xs font-semibold active:scale-95 transition cursor-pointer';
-    el.scriptsHeaderDot.className = 'w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#22c55e] shadow-[0_0_8px_#22c55e] shrink-0';
-    el.scriptsHeaderBadge.className = 'px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#22c55e] text-[#0f1115] font-bold tabular-nums leading-none';
-    el.scriptsHeaderBadge.textContent = `${activeCount} ON`;
+    el.scriptsOpenBtn.className = baseBtn + 'bg-[#13241b] hover:bg-[#173024] border-[#22c55e]/60 text-[#4ade80] shadow-[0_0_10px_rgba(34,197,94,0.28)]';
+    el.scriptsOpenBtn.title = `Scripts (${activeCount} running)`;
   } else {
-    el.scriptsOpenBtn.className = 'inline-flex items-center gap-1.5 4xl:gap-2.5 px-2.5 sm:px-3 4xl:px-5 py-1 sm:py-1.5 4xl:py-2.5 rounded-full bg-[#181c24] hover:bg-[#202530] border border-[#262c36] text-[#d1d5db] fs-xs font-semibold active:scale-95 transition cursor-pointer';
-    el.scriptsHeaderDot.className = 'w-2 h-2 4xl:w-3.5 4xl:h-3.5 rounded-full bg-[#6b7280] shrink-0';
-    el.scriptsHeaderBadge.className = 'px-1.5 4xl:px-2.5 py-0.5 rounded-full bg-[#262c36] text-[#9ca3af] tabular-nums leading-none';
-    el.scriptsHeaderBadge.textContent = String(totalCount);
+    el.scriptsOpenBtn.className = baseBtn + 'bg-[#14171f] hover:bg-[#1e2430] border-white/10 text-[#9ca3af] hover:text-white';
+    el.scriptsOpenBtn.title = 'Scripts';
   }
 
   if (!scriptsModalOpen) return;
 
-  // Summary badge
   if (!scriptsApiOnline) {
     el.scriptsSummary.textContent = 'Offline';
     el.scriptsSummary.className = 'fs-xs font-semibold text-[#fca5a5] shrink-0';
@@ -739,8 +1248,8 @@ function renderScriptsUI() {
   el.scriptsStopAll.disabled = !scriptsApiOnline || scriptsBusy;
   el.scriptsStopAll.className = 'px-2 4xl:px-3.5 py-1 4xl:py-2 rounded-md border fs-xs font-bold active:scale-95 disabled:opacity-35 transition cursor-pointer ' + (
     activeCount > 0
-      ? 'bg-[#ff6b5b] hover:bg-[#ff7f70] border-[#ff6b5b] text-[#0f1115]'
-      : 'bg-[#ff6b5b]/15 hover:bg-[#ff6b5b] border-[#ff6b5b]/45 text-[#ff6b5b] hover:text-[#0f1115]'
+      ? 'bg-[#ff6b5b] hover:bg-[#ff7f70] border-[#ff6b5b] text-[#0c0e12]'
+      : 'bg-[#ff6b5b]/15 hover:bg-[#ff6b5b] border-[#ff6b5b]/45 text-[#ff6b5b] hover:text-[#0c0e12]'
   );
 
   el.scriptsEmpty.classList.toggle('hidden', totalCount > 0 || !scriptsApiOnline);
@@ -776,14 +1285,14 @@ function renderScriptsUI() {
         </button>
         <div class="flex items-center gap-2 4xl:gap-3 shrink-0">
           <button type="button" data-logs-icon title="View logs" aria-label="View logs for ${esc(item.name)}"
-            class="w-6 h-6 4xl:w-10 4xl:h-10 rounded flex items-center justify-center transition cursor-pointer ${showLogs ? 'text-[#60a5fa] bg-[#202530]' : 'text-[#6b7280] hover:text-white hover:bg-[#202530]'}">
+            class="w-6 h-6 4xl:w-10 4xl:h-10 rounded flex items-center justify-center transition cursor-pointer ${showLogs ? 'text-[#60a5fa] bg-[#1e2430]' : 'text-[#6b7280] hover:text-white hover:bg-[#1e2430]'}">
             <svg class="w-3.5 h-3.5 4xl:w-6 4xl:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
           </button>
           <button type="button" data-toggle-btn role="switch" aria-checked="${on}" aria-label="Toggle ${esc(item.name)}" ${scriptsBusy ? 'disabled' : ''}
             class="script-switch ${on ? 'on' : ''} cursor-pointer disabled:opacity-50"><span class="script-switch-knob"></span></button>
         </div>
       </div>
-      ${showLogs ? `<div class="border-t border-[#1f2530] bg-[#090b0e] px-3.5 4xl:px-6 py-2 4xl:py-3.5"><p class="fs-xs text-[#7d8590] mb-1.5 truncate">${esc(detailsMeta)}</p><pre data-log-pre class="font-mono fs-xs text-[#d1d5db] max-h-36 4xl:max-h-60 overflow-y-auto whitespace-pre-wrap break-words m-0 leading-relaxed">${esc(logText)}</pre></div>` : ''}
+      ${showLogs ? `<div class="border-t border-white/[0.06] bg-[#07080b] px-3.5 4xl:px-6 py-2 4xl:py-3.5"><p class="fs-xs text-[#7d8590] mb-1.5 truncate">${esc(detailsMeta)}</p><pre data-log-pre class="font-mono fs-xs text-[#d1d5db] max-h-36 4xl:max-h-60 overflow-y-auto whitespace-pre-wrap break-words m-0 leading-relaxed">${esc(logText)}</pre></div>` : ''}
     `;
 
     const toggleLogs = () => {
@@ -862,9 +1371,9 @@ function scheduleScriptsPoll() {
 }
 
 function openScriptsModal() {
+  setVolPopover(false);
   scriptsModalOpen = true;
   el.scriptsModal.classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
   el.scriptsMsg.classList.add('hidden');
   renderScriptsUI();
   fetchScriptsList();
@@ -874,18 +1383,24 @@ function openScriptsModal() {
 function closeScriptsModal() {
   scriptsModalOpen = false;
   el.scriptsModal.classList.add('hidden');
-  document.body.style.overflow = '';
   scheduleScriptsPoll();
 }
 
 el.scriptsOpenBtn.addEventListener('click', openScriptsModal);
 el.scriptsCloseBtn.addEventListener('click', closeScriptsModal);
 el.scriptsModal.addEventListener('click', (e) => { if (e.target === el.scriptsModal) closeScriptsModal(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && scriptsModalOpen) closeScriptsModal(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (scriptsModalOpen) closeScriptsModal();
+    if (volPopoverOpen) setVolPopover(false);
+  }
+});
 el.scriptsAllOn.addEventListener('click', () => bulkScriptsAction('start-all', 'Started all scripts.'));
 el.scriptsStopAll.addEventListener('click', () => bulkScriptsAction('stop-all', 'Stopped all scripts.'));
 
 /* ================= START ================= */
+syncViewToggleUI();
+paintVolume();
 renderScriptsUI();
 syncDockOffsets();
 if (CFG.snapshots) {
@@ -895,6 +1410,8 @@ if (CFG.snapshots) {
   };
   tickSnaps();
   setInterval(tickSnaps, CFG.snapMs);
+  pollInputManifest();
+  setInterval(pollInputManifest, 1000);
 }
 poll();
 setInterval(poll, CFG.pollMs);

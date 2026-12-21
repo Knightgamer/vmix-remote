@@ -1,6 +1,6 @@
 # vMix Remote
 
-Mobile/desktop web remote for vMix with live Preview/Program snapshots, Master Volume & Mute, Cut/Fade, Video scrub/play, PowerPoint slide controls, and locally managed vMix automation scripts (`scripts/*.ps1`).
+Mobile/desktop web remote for vMix with live Preview/Program snapshots, resized per-input thumbnails (Grid & List views), Master Volume & Mute, Cut/Fade, Video scrub/play, PowerPoint slide controls, and locally managed vMix automation scripts (`scripts/*.ps1`).
 
 ## Setup on Any Windows PC
 
@@ -12,6 +12,6 @@ Mobile/desktop web remote for vMix with live Preview/Program snapshots, Master V
 
 ## Scripts (`scripts/`)
 
-Drop any `.ps1` automation script into `scripts/` (e.g. `scripts/GlobalVideoEndDetector.ps1`). Click the **Scripts** button in the top bar of vMix Remote to toggle scripts On/Off, run **All On** / **Stop All**, and inspect live script logs. Each script receives `-VmixApi "http://<VMIX_HOST>:<VMIX_PORT>/api/"` and optional `# Description: ...` on its top comment line.
+Drop any `.ps1` automation script into `scripts/` (e.g. `scripts/GlobalVideoEndDetector.ps1`). Click the **`>_`** button in the top bar of vMix Remote to toggle scripts On/Off, run **All On** / **Stop All**, and inspect live script logs. Each script receives `-VmixApi "http://<VMIX_HOST>:<VMIX_PORT>/api/"` and optional `# Description: ...` on its top comment line.
 
 Run `stop-vmix-remote.bat` to stop Nginx, the snapshot watcher, and all running local scripts, and remove the temporary `snaps/` folder.
