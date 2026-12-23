@@ -4,7 +4,7 @@ Mobile/desktop web remote for vMix with live Preview/Program snapshots, resized 
 
 ## Setup on Any Windows PC
 
-1. Download and unzip **Nginx for Windows** anywhere (e.g. `C:\nginx` or beside this folder) — leave the Nginx folder untouched.
+1. Download and unzip **Nginx for Windows** anywhere (e.g. `Downloads`, `Desktop`, `C:\nginx`, or beside this folder) — leave the Nginx folder untouched.
 2. Clone this repo anywhere (e.g. `C:\Projects\vmix-remote`).
 3. Optional: copy `.env.example` to `.env` and edit `NGINX_DIR`, `HTTP_PORT`, `ALLOWED_SUBNET`, etc. (`start-vmix-remote.bat` creates `.env` automatically on first run).
 4. Make sure **vMix Web Controller** is enabled (default port `8088`, not Read-Only).

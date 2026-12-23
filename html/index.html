@@ -460,20 +460,25 @@
     </div>
   </section>
 
-  <!-- On-Demand Bottom Master Volume Tray (0px when closed, never covers Preview/Program) -->
-  <section id="vol-popover" role="dialog" aria-label="Master Volume"
+  <!-- On-Demand Bottom Audio Mixer Tray (Master + per-input audio; 0px when closed, never covers Preview/Program) -->
+  <section id="vol-popover" role="dialog" aria-label="Audio Mixer"
     class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[var(--shell-max)] bg-[#161b26]/98 backdrop-blur-md border-t border-white/15 px-3.5 sm:px-5 3xl:px-8 4xl:px-12 pt-3 sm:pt-3.5 4xl:pt-6 safe-footer z-40 shadow-[0_-14px_40px_rgba(0,0,0,0.75)]">
-    <div class="flex items-center gap-3 sm:gap-4 4xl:gap-6 max-w-3xl 3xl:max-w-5xl 4xl:max-w-7xl mx-auto">
-      <span class="fs-xs sm:fs-sm font-semibold text-[#d1d5db] whitespace-nowrap shrink-0">
-        <span class="hidden sm:inline">Master </span>Vol
-      </span>
-      <div class="flex-1 flex items-center min-w-0 py-1.5">
-        <input id="volume-slider" type="range" min="0" max="100" value="100" class="volume-slider" aria-label="Master volume" />
+    <div class="max-w-3xl 3xl:max-w-5xl 4xl:max-w-7xl mx-auto">
+      <div class="flex items-center gap-3 sm:gap-4 4xl:gap-6">
+        <span class="fs-xs sm:fs-sm font-semibold text-[#d1d5db] whitespace-nowrap shrink-0">
+          <span class="hidden sm:inline">Master </span>Vol
+        </span>
+        <div class="flex-1 flex items-center min-w-0 py-1.5">
+          <input id="volume-slider" type="range" min="0" max="100" value="100" class="volume-slider" aria-label="Master volume" />
+        </div>
+        <span id="volume-value" class="vol-readout fs-md font-bold text-white text-right tabular-nums shrink-0">100</span>
+        <button id="btn-mute" type="button" class="px-3 4xl:px-5 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl bg-[#1f2634] border border-white/15 fs-xs sm:fs-sm font-semibold text-white active:scale-95 transition cursor-pointer shrink-0">Mute</button>
+        <button id="btn-vol-close" type="button" aria-label="Close audio tray"
+          class="w-7 h-7 sm:w-8 sm:h-8 4xl:w-12 4xl:h-12 rounded-lg hover:bg-white/10 text-[#9ca3af] hover:text-white flex items-center justify-center fs-md leading-none active:scale-95 transition cursor-pointer shrink-0">×</button>
       </div>
-      <span id="volume-value" class="vol-readout fs-md font-bold text-white text-right tabular-nums shrink-0">100</span>
-      <button id="btn-mute" type="button" class="px-3 4xl:px-5 py-1.5 4xl:py-3 rounded-lg 4xl:rounded-xl bg-[#1f2634] border border-white/15 fs-xs sm:fs-sm font-semibold text-white active:scale-95 transition cursor-pointer shrink-0">Mute</button>
-      <button id="btn-vol-close" type="button" aria-label="Close volume tray"
-        class="w-7 h-7 sm:w-8 sm:h-8 4xl:w-12 4xl:h-12 rounded-lg hover:bg-white/10 text-[#9ca3af] hover:text-white flex items-center justify-center fs-md leading-none active:scale-95 transition cursor-pointer shrink-0">×</button>
+      <div id="input-audio-wrap" class="hidden mt-3 4xl:mt-5 pt-2.5 4xl:pt-4 border-t border-white/[0.08] max-h-[38dvh] overflow-y-auto pr-0.5">
+        <div id="input-audio-list" class="space-y-3 4xl:space-y-5"></div>
+      </div>
     </div>
   </section>
 </div>
@@ -532,6 +537,11 @@ const lastSeekSend = { preview: 0, program: 0 };
 const thumbSig = { preview: '', program: '' };
 const inputSnaps = {};
 const inputSnapLoading = {};
+const inputVolHold = {};
+const inputMuteHold = {};
+const inputVolLastSend = {};
+const inputAudioState = {};
+let audioListSig = '';
 
 let localScripts = [];
 let scriptsModalOpen = false, scriptsApiOnline = true, scriptsBusy = false;
@@ -553,6 +563,7 @@ const el = {
   vol: $('volume-slider'), volVal: $('volume-value'), mute: $('btn-mute'),
   volOpenBtn: $('btn-vol-open'), volCloseBtn: $('btn-vol-close'), volPopover: $('vol-popover'), volHeaderVal: $('vol-header-val'),
   volIconOn: $('vol-icon-on'), volIconMuted: $('vol-icon-muted'),
+  inputAudioWrap: $('input-audio-wrap'), inputAudioList: $('input-audio-list'),
   dot: $('conn-dot'), connTxt: $('conn-text'),
   scriptsOpenBtn: $('btn-scripts-open'),
   scriptsModal: $('scripts-modal'), scriptsCloseBtn: $('btn-scripts-close'), scriptsSummary: $('scripts-summary'),
@@ -606,8 +617,25 @@ function parseState(xmlText) {
       positionMs: parseInt(n.getAttribute('position'), 10) || 0,
       durationMs: parseInt(n.getAttribute('duration'), 10) || 0,
       currentTime: (parseInt(n.getAttribute('position'), 10) || 0) / 1000,
-      duration: (parseInt(n.getAttribute('duration'), 10) || 0) / 1000
+      duration: (parseInt(n.getAttribute('duration'), 10) || 0) / 1000,
+      hasAudio: false,
+      volume: 100,
+      muted: false
     };
+    const rawVol = n.getAttribute('volume');
+    if (rawVol !== null && rawVol !== '') {
+      const amp = parseFloat(rawVol);
+      if (!Number.isNaN(amp)) {
+        it.hasAudio = true;
+        const uiVol = Math.round(Math.pow(Math.max(0, Math.min(100, amp)) / 100, 0.25) * 100);
+        const k = it.key || String(it.id);
+        const prev = inputAudioState[k] || { volume: uiVol, muted: false };
+        const srvMuted = (n.getAttribute('muted') || '').toLowerCase() === 'true';
+        it.volume = Date.now() >= (inputVolHold[k] || 0) ? uiVol : prev.volume;
+        it.muted = Date.now() >= (inputMuteHold[k] || 0) ? srvMuted : prev.muted;
+        inputAudioState[k] = { volume: it.volume, muted: it.muted };
+      }
+    }
     if (type === 'P') {
       const items = n.querySelectorAll('list > item');
       const rawDur = parseInt(n.getAttribute('duration'), 10);
@@ -1012,6 +1040,107 @@ function renderInputs() {
 function renderVolume() {
   if (Date.now() >= volHold) el.vol.value = master.volume;
   paintVolume();
+  renderInputAudio();
+}
+
+function paintInputAudioRow(row, item) {
+  const sl = row.querySelector('[data-ivol]');
+  const valEl = row.querySelector('[data-ival]');
+  const muteBtn = row.querySelector('[data-imute]');
+  const dot = row.querySelector('[data-idot]');
+  const k = item.key || String(item.id);
+  const st = inputAudioState[k] || { volume: item.volume, muted: item.muted };
+  if (Date.now() >= (inputVolHold[k] || 0)) sl.value = st.volume;
+  const v = +sl.value, m = !!st.muted, c = m ? '#6b7280' : '#60a5fa';
+  sl.style.background = `linear-gradient(to right,${c} 0%,${c} ${v}%,#374151 ${v}%,#374151 100%)`;
+  sl.classList.toggle('muted', m);
+  valEl.textContent = v;
+  muteBtn.textContent = m ? 'Muted' : 'Mute';
+  muteBtn.className = 'px-2.5 4xl:px-4 py-0.5 4xl:py-1.5 rounded-md 4xl:rounded-lg border fs-xs font-semibold active:scale-95 transition cursor-pointer shrink-0 ' +
+    (m ? 'bg-[#ff6b5b] border-[#ff6b5b] text-[#0c0e12]' : 'bg-[#1f2634] hover:bg-[#283142] border-white/15 text-white');
+  if (dot) {
+    const isPg = item.id === programId, isPv = item.id === previewId;
+    dot.className = 'w-1.5 h-1.5 4xl:w-3 4xl:h-3 rounded-full shrink-0 ' + (
+      isPg ? 'bg-[#ff6b5b]' : isPv ? 'bg-[#22c55e]' : 'bg-[#4b5563]'
+    );
+  }
+}
+
+function renderInputAudio() {
+  const audioInputs = inputs.filter((i) => i.hasAudio);
+  el.inputAudioWrap.classList.toggle('hidden', audioInputs.length === 0);
+  if (!volPopoverOpen || audioInputs.length === 0) return;
+
+  const sig = audioInputs.map((i) => `${i.key || i.id}:${i.id}:${i.name}`).join('|');
+  if (sig !== audioListSig) {
+    audioListSig = sig;
+    el.inputAudioList.innerHTML = '';
+    audioInputs.forEach((item) => {
+      const k = item.key || String(item.id);
+      const row = document.createElement('div');
+      row.dataset.audioKey = k;
+      row.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1.5 4xl:mb-2.5">
+          <div class="flex items-center gap-1.5 4xl:gap-2.5 min-w-0 flex-1">
+            <span data-idot class="w-1.5 h-1.5 4xl:w-3 4xl:h-3 rounded-full bg-[#4b5563] shrink-0"></span>
+            <span class="fs-xs font-mono text-[#7d8590] shrink-0">#${item.id}</span>
+            <span class="fs-xs sm:fs-sm font-medium text-[#e5e7eb] truncate">${esc(item.name)}</span>
+          </div>
+          <div class="flex items-center gap-2 4xl:gap-3 shrink-0">
+            <span data-ival class="vol-readout fs-sm font-bold text-white text-right tabular-nums">${item.volume}</span>
+            <button type="button" data-imute class="px-2.5 4xl:px-4 py-0.5 4xl:py-1.5 rounded-md 4xl:rounded-lg bg-[#1f2634] border border-white/15 fs-xs font-semibold text-white active:scale-95 transition cursor-pointer shrink-0">Mute</button>
+          </div>
+        </div>
+        <div class="flex items-center py-1">
+          <input type="range" data-ivol min="0" max="100" value="${item.volume}" class="volume-slider" aria-label="Volume for ${esc(item.name)}" />
+        </div>`;
+
+      const sl = row.querySelector('[data-ivol]');
+      const muteBtn = row.querySelector('[data-imute]');
+      const hold = () => { inputVolHold[k] = Date.now() + 1500; };
+      sl.addEventListener('pointerdown', hold);
+      sl.addEventListener('touchstart', hold, { passive: true });
+      sl.addEventListener('input', () => {
+        inputVolHold[k] = Date.now() + 1500;
+        const val = Math.round(+sl.value);
+        inputAudioState[k] = { ...(inputAudioState[k] || { muted: false }), volume: val };
+        const liveItem = inputs.find((x) => (x.key || String(x.id)) === k) || item;
+        paintInputAudioRow(row, liveItem);
+        const now = Date.now();
+        if (now - (inputVolLastSend[k] || 0) > 120) {
+          inputVolLastSend[k] = now;
+          send('SetVolume', { Input: k, Value: val });
+        }
+      });
+      sl.addEventListener('change', () => {
+        inputVolHold[k] = Date.now() + 1200;
+        const val = Math.round(+sl.value);
+        inputAudioState[k] = { ...(inputAudioState[k] || { muted: false }), volume: val };
+        const liveItem = inputs.find((x) => (x.key || String(x.id)) === k) || item;
+        paintInputAudioRow(row, liveItem);
+        send('SetVolume', { Input: k, Value: val });
+      });
+      muteBtn.addEventListener('click', () => {
+        inputMuteHold[k] = Date.now() + 1000;
+        const cur = inputAudioState[k] || { volume: item.volume, muted: item.muted };
+        const nextMuted = !cur.muted;
+        inputAudioState[k] = { ...cur, muted: nextMuted };
+        const liveItem = inputs.find((x) => (x.key || String(x.id)) === k) || item;
+        paintInputAudioRow(row, liveItem);
+        send(nextMuted ? 'AudioOff' : 'AudioOn', { Input: k });
+      });
+
+      paintInputAudioRow(row, item);
+      el.inputAudioList.appendChild(row);
+    });
+    return;
+  }
+
+  audioInputs.forEach((item) => {
+    const k = item.key || String(item.id);
+    const row = Array.from(el.inputAudioList.children).find((r) => r.dataset.audioKey === k);
+    if (row) paintInputAudioRow(row, item);
+  });
 }
 let volPopoverOpen = false;
 function paintVolume() {
@@ -1040,6 +1169,7 @@ function setVolPopover(open) {
   el.volPopover.classList.toggle('hidden', !volPopoverOpen);
   el.volOpenBtn.setAttribute('aria-expanded', String(volPopoverOpen));
   paintVolume();
+  if (volPopoverOpen) renderInputAudio();
 }
 function updateLockUI() {
   el.gSl.disabled = el.gPrev.disabled = el.gNext.disabled = el.gPlay.disabled = isProgramPptLocked;
